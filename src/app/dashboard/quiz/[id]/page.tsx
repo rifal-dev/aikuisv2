@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
@@ -19,6 +19,8 @@ interface QuizData {
   topic: string;
   userId: string;
   questions: Question[];
+  highestScore?: number;
+  playCount?: number;
 }
 
 export default function QuizExecutionPage() {
@@ -33,6 +35,7 @@ export default function QuizExecutionPage() {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
   const [isFinished, setIsFinished] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     const fetchQuiz = async () => {
@@ -80,9 +83,33 @@ export default function QuizExecutionPage() {
     });
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isLastQuestion) {
-      setIsFinished(true);
+      setIsSaving(true);
+      // Calculate score
+      let score = 0;
+      quiz.questions.forEach((q, idx) => {
+        if (selectedAnswers[idx] === q.correctAnswer) score++;
+      });
+      
+      // Save score to Firebase
+      try {
+        const docRef = doc(db, 'quizzes', id);
+        const newPlayCount = (quiz.playCount || 0) + 1;
+        const updates: any = { 
+          lastPlayedAt: serverTimestamp(),
+          savedForLater: false,
+          highestScore: score, // Selalu simpan skor terakhir (latest)
+          playCount: newPlayCount
+        };
+        
+        await updateDoc(docRef, updates);
+      } catch (e) {
+        console.error("Failed to save score:", e);
+      } finally {
+        setIsSaving(false);
+        setIsFinished(true);
+      }
     } else {
       setCurrentQuestionIndex(prev => prev + 1);
     }
@@ -226,11 +253,16 @@ export default function QuizExecutionPage() {
         <div className="pt-12 flex justify-end relative z-10">
           <button
             onClick={handleNext}
-            disabled={!selectedAnswers[currentQuestionIndex]}
+            disabled={!selectedAnswers[currentQuestionIndex] || isSaving}
             className="neo-button bg-neo-orange flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xl"
           >
-            {isLastQuestion ? 'Lihat Hasil' : 'Selanjutnya'}
-            {!isLastQuestion && <ArrowRight size={24} strokeWidth={3} />}
+            {isSaving ? (
+              <>Menyimpan... <Loader2 className="animate-spin" size={24} /></>
+            ) : isLastQuestion ? (
+              'Lihat Hasil'
+            ) : (
+              <>Selanjutnya <ArrowRight size={24} strokeWidth={3} /></>
+            )}
           </button>
         </div>
       </div>

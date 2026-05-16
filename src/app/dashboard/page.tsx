@@ -72,7 +72,9 @@ export default function DashboardPage() {
           where('userId', '==', user.uid)
         );
         const snapshot = await getDocs(q);
-        const fetched = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const fetched = snapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() }))
+          .filter((quiz: any) => !quiz.savedForLater);
         
         fetched.sort((a: any, b: any) => {
           const dateA = a.createdAt?.toMillis() || 0;
@@ -161,11 +163,12 @@ export default function DashboardPage() {
         questions: quizResult.questions,
         difficulty,
         method: 'prompt',
+        savedForLater: false,
         createdAt: serverTimestamp(),
       });
 
       showSuccess('Kuis berhasil digenerate!');
-      router.push(`/dashboard/quiz/${docRef.id}`);
+      router.push(`/dashboard/quiz/${docRef.id}/success`);
       
     } catch (error: any) {
       console.error(error);
@@ -407,6 +410,8 @@ export default function DashboardPage() {
                 questionCount={quiz.questions?.length || 0}
                 difficulty={quiz.difficulty || 'sedang'}
                 method={quiz.method || 'prompt'}
+                highestScore={quiz.highestScore}
+                playCount={quiz.playCount}
               />
             ))}
           </div>

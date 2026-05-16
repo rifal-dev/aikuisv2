@@ -23,7 +23,9 @@ export default function LibraryPage() {
           where('userId', '==', user.uid)
         );
         const snapshot = await getDocs(q);
-        const fetched = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const fetched = snapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() }))
+          .filter((quiz: any) => !quiz.savedForLater);
         
         // Sort client-side to avoid Firebase composite index requirement
         fetched.sort((a: any, b: any) => {
@@ -47,21 +49,22 @@ export default function LibraryPage() {
   );
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
-        <div>
-          <h1 className="text-4xl font-black mb-2 uppercase">Library Kuis</h1>
-          <p className="font-bold text-lg text-gray-700">Kumpulan kuis yang pernah kamu buat dan mainkan.</p>
+    <div className="space-y-10">
+      {/* Header Section */}
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-6 bg-neo-purple p-8 rounded-3xl border-4 border-black shadow-[8px_8px_0px_#000]">
+        <div className="text-white">
+          <h1 className="text-4xl md:text-5xl font-black mb-2 uppercase tracking-tight">Library Kuis 📚</h1>
+          <p className="font-bold text-lg md:text-xl text-white/90">Koleksi kuis yang pernah kamu bikin dan mainkan.</p>
         </div>
         
         {/* Search Bar */}
-        <div className="relative max-w-sm w-full">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-gray-500" />
+        <div className="relative w-full lg:max-w-md group">
+          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
+            <Search className="h-6 w-6 text-black" />
           </div>
           <input
             type="text"
-            className="neo-input w-full pl-10"
+            className="w-full bg-white text-black border-4 border-black rounded-2xl pl-12 pr-4 py-4 font-black text-lg shadow-[4px_4px_0px_#000] focus:shadow-[6px_6px_0px_#000] focus:outline-none focus:-translate-y-1 transition-all placeholder:text-gray-400 placeholder:font-bold"
             placeholder="Cari topik kuis..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -69,13 +72,14 @@ export default function LibraryPage() {
         </div>
       </div>
 
+      {/* Content Section */}
       {loading ? (
-        <div className="text-center py-24">
+        <div className="text-center py-24 bg-white border-4 border-black rounded-3xl shadow-[8px_8px_0px_#000]">
           <Loader2 className="animate-spin mx-auto text-neo-fg mb-4" size={48} />
-          <p className="font-bold text-xl">Memuat koleksi kuis kamu...</p>
+          <p className="font-black text-xl">Memuat koleksi kuis kamu...</p>
         </div>
       ) : filteredQuizzes.length > 0 ? (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 mt-12">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
           {filteredQuizzes.map(quiz => (
             <QuizCard 
               key={quiz.id}
@@ -84,20 +88,28 @@ export default function LibraryPage() {
               questionCount={quiz.questions?.length || 0}
               difficulty={quiz.difficulty || 'sedang'}
               method={quiz.method || 'prompt'}
+              highestScore={quiz.highestScore}
+              playCount={quiz.playCount}
             />
           ))}
         </div>
       ) : (
-        <div className="neo-card border-dashed border-4 bg-neo-bg flex flex-col items-center justify-center text-center p-8 min-h-[250px] shadow-none mt-12">
-          <div className="bg-neo-pink p-4 rounded-full neo-border mb-4">
-            <BookOpen size={32} className="text-white" />
+        <div className="bg-white border-4 border-dashed border-black rounded-3xl flex flex-col items-center justify-center text-center p-12 min-h-[300px]">
+          <div className="bg-neo-pink p-5 rounded-full border-4 border-black shadow-[4px_4px_0px_#000] mb-6 rotate-12">
+            <BookOpen size={48} className="text-white" />
           </div>
-          <p className="font-extrabold text-lg mb-4">
-            {searchQuery ? 'Tidak ada kuis yang cocok dengan pencarianmu.' : 'Belum ada kuis yang dibuat!'}
+          <h3 className="font-black text-3xl mb-3">
+            {searchQuery ? 'Kuis Tidak Ditemukan!' : 'Library Masih Kosong!'}
+          </h3>
+          <p className="font-bold text-xl text-gray-600 mb-8 max-w-md">
+            {searchQuery ? 'Coba cari dengan kata kunci lain ya.' : 'Kamu belum punya kuis sama sekali. Yuk bikin kuis pertamamu sekarang!'}
           </p>
           {!searchQuery && (
-            <Link href="/dashboard" className="neo-button bg-neo-yellow text-sm shadow-[2px_2px_0px_#000]">
-              Bikin Kuis Baru Sekarang
+            <Link 
+              href="/dashboard" 
+              className="bg-neo-yellow hover:bg-yellow-300 border-4 border-black rounded-2xl py-4 px-8 font-black text-xl shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] hover:-translate-y-1 active:translate-y-0 active:shadow-none transition-all uppercase tracking-widest"
+            >
+              Bikin Kuis 🚀
             </Link>
           )}
         </div>

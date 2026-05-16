@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/lib/auth-context';
-import { BrainCircuit, LayoutDashboard, Library, LogOut, User } from 'lucide-react';
+import { BrainCircuit, LayoutDashboard, Library, LogOut, User, Bookmark } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -31,7 +31,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const navLinks = [
     { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
-    { href: '/dashboard/library', label: 'Kuis', icon: Library },
+    { href: '/dashboard/library', label: 'Kuis Saya', icon: Library },
+    { href: '/dashboard/saved', label: 'Tersimpan', icon: Bookmark },
     { href: '/dashboard/profile', label: 'Profil', icon: User },
   ];
 

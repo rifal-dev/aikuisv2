@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/lib/auth-context';
+import { useToast } from '@/lib/toast-context';
+import { Bookmark, Play, CheckCircle2, Loader2 } from 'lucide-react';
+
+export default function QuizSuccessPage() {
+  const params = useParams();
+  const id = params.id as string;
+  const router = useRouter();
+  const { user } = useAuth();
+  const { error: showError, success: showSuccess } = useToast();
+  
+  const [topic, setTopic] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const fetchQuiz = async () => {
+      if (!id || !user) return;
+      try {
+        const docRef = doc(db, 'quizzes', id);
+        const docSnap = await getDoc(docRef);
+        
+        if (docSnap.exists()) {
+          setTopic(docSnap.data().topic || 'Kuis Baru');
+        } else {
+          showError('Kuis tidak ditemukan!');
+          router.push('/dashboard');
+        }
+      } catch (error) {
+        console.error('Error fetching quiz:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchQuiz();
+  }, [id, user, router, showError]);
+
+  const handlePlayNow = () => {
+    router.push(`/dashboard/quiz/${id}`);
+  };
+
+  const handleSaveForLater = async () => {
+    if (!id) return;
+    try {
+      setIsSaving(true);
+      const docRef = doc(db, 'quizzes', id);
+      await updateDoc(docRef, { savedForLater: true });
+      showSuccess('Kuis berhasil disimpan untuk nanti!');
+      router.push('/dashboard/saved');
+    } catch (error) {
+      console.error('Gagal menyimpan kuis:', error);
+      showError('Gagal menyimpan kuis. Coba lagi!');
+      setIsSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
+        <Loader2 className="animate-spin text-neo-purple" size={48} />
+        <p className="font-bold text-xl">Mempersiapkan kuis kamu...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto mt-12 animate-in fade-in zoom-in duration-500">
+      <div className="bg-white border-4 border-black rounded-3xl p-8 md:p-12 shadow-[8px_8px_0px_#000] text-center relative overflow-hidden">
+        
+        {/* Dekorasi Background */}
+        <div className="absolute -top-12 -left-12 w-40 h-40 bg-neo-yellow rounded-full opacity-30 border-4 border-black"></div>
+        <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-neo-pink rounded-full opacity-30 border-4 border-black"></div>
+
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="bg-neo-green p-4 rounded-full border-4 border-black shadow-[4px_4px_0px_#000] mb-6 rotate-12">
+            <CheckCircle2 size={64} className="text-white" />
+          </div>
+          
+          <h1 className="text-4xl md:text-5xl font-black mb-4 uppercase tracking-tighter">
+            Kuis Berhasil Dibuat! 🎉
+          </h1>
+          
+          <div className="bg-gray-100 border-4 border-black rounded-2xl p-6 w-full mb-8 shadow-[4px_4px_0px_#000]">
+            <p className="font-bold text-gray-500 mb-2 uppercase text-sm">Topik Kuis</p>
+            <h2 className="text-2xl md:text-3xl font-black leading-tight text-neo-purple">
+              {topic}
+            </h2>
+          </div>
+
+          <p className="font-bold text-xl text-gray-700 mb-8">
+            Kamu mau ngerjain kuisnya sekarang atau disimpen dulu buat belajar nanti?
+          </p>
+
+          <div className="flex flex-col sm:flex-row gap-4 w-full">
+            <button 
+              onClick={handlePlayNow}
+              className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all uppercase"
+            >
+              <Play size={24} fill="currentColor" />
+              Kerjakan Sekarang
+            </button>
+            
+            <button 
+              onClick={handleSaveForLater}
+              disabled={isSaving}
+              className="flex-1 bg-white hover:bg-gray-50 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+            >
+              {isSaving ? (
+                <Loader2 className="animate-spin" size={24} />
+              ) : (
+                <Bookmark size={24} />
+              )}
+              Simpan untuk Nanti
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

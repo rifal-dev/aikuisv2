@@ -45,12 +45,15 @@ export default function CreatePromptPage() {
         topic,
         userId: user.uid,
         questions: data.data,
+        difficulty,
+        method: 'prompt',
+        savedForLater: false,
         createdAt: serverTimestamp(),
       });
 
       showSuccess('Kuis berhasil digenerate!');
-      // Pindah ke halaman eksekusi kuis
-      router.push(`/dashboard/quiz/${docRef.id}`);
+      // Pindah ke halaman sukses
+      router.push(`/dashboard/quiz/${docRef.id}/success`);
       
     } catch (error: any) {
       console.error(error);
