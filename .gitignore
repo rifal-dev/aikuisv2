@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# test & scratch scripts (never commit these)
+test-*.mjs
+test-*.js
+scratch-*.mjs
+scratch-*.js
