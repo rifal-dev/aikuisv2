@@ -174,6 +174,7 @@ export async function POST(req: NextRequest) {
       const file = formData.get('file') as File | null;
       const questionCount = Number(formData.get('questionCount')) || 10;
       const difficulty = (formData.get('difficulty') as string) || 'sedang';
+      const model = (formData.get('model') as string) || 'gemini-2.5-flash';
 
       if (!file) {
         return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
@@ -205,7 +206,7 @@ export async function POST(req: NextRequest) {
       const prompt = buildPromptFromDocument(docText, file.name, questionCount, difficulty);
 
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: model,
         contents: prompt,
         config: { temperature: 0.6 },
       });
@@ -227,7 +228,7 @@ export async function POST(req: NextRequest) {
 
     // ── Mode: Prompt / Topik ──────────────────────────────────────────────────
     const body = await req.json();
-    const { type, topic, questionCount, difficulty } = body;
+    const { type, topic, questionCount, difficulty, model: requestedModel } = body;
 
     if (type === 'prompt') {
       if (!topic) {
@@ -237,7 +238,7 @@ export async function POST(req: NextRequest) {
       const prompt = buildPromptFromTopic(topic, questionCount || 10, difficulty || 'sedang');
 
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: requestedModel || 'gemini-2.5-flash',
         contents: prompt,
         config: { temperature: 0.7 },
       });
