@@ -172,6 +172,7 @@ const ALLOWED_ORIGINS = [
   'http://localhost:3001',
   'https://aikuis-juaravibecoding.web.app',
   'https://aikuis-juaravibecoding.firebaseapp.com',
+  'https://aikuis-325181661037.asia-southeast2.run.app',
 ];
 
 function sanitizeModel(model: string | undefined): string {
