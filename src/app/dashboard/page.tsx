@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Paperclip, Settings, Sparkles, Send, Loader2, X, ChevronUp, Bot, Timer } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Paperclip, Settings, Sparkles, Send, Loader2, X, ChevronUp, ChevronDown, Bot, Timer, Plus, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -13,7 +14,10 @@ import QuizSettings from '@/components/QuizSettings';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const AI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
+  { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash Lite' },
 ];
 
 export default function DashboardPage() {
@@ -32,6 +36,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
   const [fetchingQuizzes, setFetchingQuizzes] = useState(true);
+  const [mounted, setMounted] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -41,6 +46,7 @@ export default function DashboardPage() {
 
   // Load from Local Storage on Mount
   useEffect(() => {
+    setMounted(true);
     const savedCount = localStorage.getItem('quiz_questionCount');
     const savedDiff = localStorage.getItem('quiz_difficulty');
     const savedTime = localStorage.getItem('quiz_timeLimit');
@@ -161,6 +167,7 @@ export default function DashboardPage() {
         formData.append('file', file);
         formData.append('questionCount', String(questionCount));
         formData.append('difficulty', difficulty);
+        formData.append('model', selectedModel);
 
         res = await fetch('/api/generate-quiz', {
           method: 'POST',
@@ -171,7 +178,7 @@ export default function DashboardPage() {
         res = await fetch('/api/generate-quiz', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty }),
+          body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty, model: selectedModel }),
         });
       }
 
@@ -202,20 +209,24 @@ export default function DashboardPage() {
       console.error("Error generating quiz:", error);
       let errorMessage = error.message || "Terjadi kesalahan tidak terduga.";
       
-      // Jika error berupa string JSON dari API (seperti Gemini 503 error)
-      if (typeof errorMessage === 'string' && (errorMessage.startsWith('{') || errorMessage.includes('high demand') || errorMessage.includes('503'))) {
+      // Jika error berupa string JSON dari API (seperti Gemini 503/429 error)
+      if (typeof errorMessage === 'string' && (errorMessage.startsWith('{') || errorMessage.includes('high demand') || errorMessage.includes('503') || errorMessage.includes('429') || errorMessage.includes('quota'))) {
         try {
           const parsed = JSON.parse(errorMessage);
-          if (parsed.error?.code === 503 || parsed.error?.status === 'UNAVAILABLE') {
-            errorMessage = "Waduh, server AI sedang sibuk banget nih (Overloaded). Tunggu sebentar lalu coba lagi ya! 🚀";
+          if (parsed.error?.code === 429 || parsed.error?.status === 'RESOURCE_EXHAUSTED') {
+            errorMessage = "Yahh, layanan AI sedang kewalahan karena terlalu banyak pengguna. Coba lagi dalam beberapa menit ya! ⏳";
+          } else if (parsed.error?.code === 503 || parsed.error?.status === 'UNAVAILABLE') {
+            errorMessage = "Server AI sedang sibuk banget (Overloaded). Tunggu sebentar lalu coba lagi ya! 🚀";
           } else if (parsed.error?.message) {
             errorMessage = "Gagal memproses: " + parsed.error.message;
           } else {
             errorMessage = "Gagal memproses kuis dari AI. Coba lagi nanti.";
           }
         } catch (e) {
-          // Bukan JSON, tapi mengandung kata kunci sibuk
-          if (errorMessage.includes("503") || errorMessage.includes("high demand") || errorMessage.includes("UNAVAILABLE")) {
+          // Bukan JSON, tapi mengandung kata kunci
+          if (errorMessage.includes("429") || errorMessage.includes("quota") || errorMessage.includes("RESOURCE_EXHAUSTED")) {
+            errorMessage = "Layanan AI sedang ramai banget nih. Istirahat dulu sebentar, lalu coba lagi ya! ☕";
+          } else if (errorMessage.includes("503") || errorMessage.includes("high demand") || errorMessage.includes("UNAVAILABLE")) {
             errorMessage = "Server AI sedang penuh. Silakan coba lagi sebentar ya! 🚀";
           } else {
             errorMessage = "Terjadi kesalahan saat menghubungi AI. Coba ulangi lagi.";
@@ -233,10 +244,10 @@ export default function DashboardPage() {
   const currentModelLabel = AI_MODELS.find(m => m.id === selectedModel)?.label || selectedModel;
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8 md:space-y-12">
       <div>
-        <h1 className="text-5xl md:text-6xl font-black mb-4 tracking-tighter">Mau belajar apa<br/>hari ini? ✨</h1>
-        <p className="font-bold text-xl text-gray-700">Ketik topik atau upload materi, biar AI yang siapkan kuisnya.</p>
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-black mb-4 tracking-tighter">Mau belajar apa<br/>hari ini? ✨</h1>
+        <p className="font-bold text-lg md:text-xl text-gray-700">Ketik topik atau upload materi, biar AI yang siapkan kuisnya.</p>
       </div>
 
       <div className="flex flex-col relative">
@@ -265,18 +276,20 @@ export default function DashboardPage() {
         </div>
 
         {/* Main Unified Input Interface */}
-        <div className="neo-card bg-white p-2 relative rounded-3xl group transition-all focus-within:neo-shadow-lg focus-within:-translate-y-1">
+        <div className="neo-card bg-white p-2 md:p-2 relative rounded-3xl group transition-all focus-within:neo-shadow-lg focus-within:-translate-y-1 overflow-visible">
           <textarea
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="Ketik topik kuis di sini (misal: Kerajaan Majapahit)..."
-            className="w-full bg-transparent px-6 pt-6 pb-2 text-xl font-bold resize-none focus:outline-none min-h-[60px]"
+            className="w-full bg-transparent px-4 md:px-6 pt-4 md:pt-6 pb-2 text-lg md:text-xl font-bold resize-none focus:outline-none min-h-[80px] md:min-h-[60px]"
             disabled={loading}
           />
 
           {/* Input Controls (Bottom Area) */}
-          <div className="flex items-center justify-between p-4 pt-2">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between p-2 md:p-3 pt-0 gap-2">
+            
+            {/* Kiri: File, Settings, & Info */}
+            <div className="flex items-center gap-1 sm:gap-2">
               {/* Add File Button */}
               <input 
                 type="file" 
@@ -287,24 +300,38 @@ export default function DashboardPage() {
               />
               <button 
                 onClick={() => fileInputRef.current?.click()}
-                className={`p-3 rounded-xl neo-border transition-transform active:translate-y-1 ${file ? 'bg-neo-green' : 'bg-gray-100 hover:bg-neo-yellow'}`}
+                className="p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-colors flex-shrink-0 text-gray-700 hover:text-black"
                 title="Upload Materi"
               >
-                <Paperclip size={20} className="text-neo-fg" />
+                <Plus size={24} />
               </button>
               
+              {/* Settings Button & Info */}
+              <button 
+                onClick={() => setShowSettings(true)}
+                className="px-3 py-2.5 rounded-xl bg-transparent hover:bg-gray-100 transition-colors group flex items-center gap-2"
+                title="Pengaturan Kuis"
+              >
+                <SlidersHorizontal size={20} className="text-gray-700 group-hover:text-black flex-shrink-0" />
+                <span className="font-bold text-[11px] sm:text-xs text-gray-500 group-hover:text-black transition-colors whitespace-nowrap">
+                  {questionCount} Soal • {difficulty} {timeLimit > 0 ? `• ${timeLimit}m` : ''}
+                </span>
+              </button>
+            </div>
+
+            {/* Kanan: Model & Send */}
+            <div className="flex items-center gap-1 sm:gap-2">
               {/* Model Dropdown */}
               <div className="relative" ref={dropdownRef}>
                 <button 
                   onClick={() => setShowModelDropdown(!showModelDropdown)}
-                  className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 px-4 py-3 rounded-xl neo-border transition-colors font-bold text-sm text-gray-700"
+                  className="flex items-center gap-1 sm:gap-2 bg-transparent hover:bg-gray-100 px-3 py-2.5 rounded-xl transition-colors font-bold text-xs sm:text-sm text-gray-700"
                 >
-                  <Bot size={18} />
-                  <span className="hidden sm:inline">{currentModelLabel}</span>
-                  <ChevronUp size={18} className={`transition-transform duration-200 ${showModelDropdown ? 'rotate-180' : ''}`} />
+                  <span className="truncate max-w-[80px] sm:max-w-none">{currentModelLabel.replace('Gemini 2.5 ', '')}</span>
+                  <ChevronDown size={16} className={`flex-shrink-0 transition-transform duration-200 ${showModelDropdown ? 'rotate-180' : ''}`} />
                 </button>
 
-                {/* Dropdown Menu (Opens Upwards like in reference image) */}
+                {/* Dropdown Menu */}
                 <AnimatePresence>
                   {showModelDropdown && (
                     <motion.div 
@@ -312,7 +339,7 @@ export default function DashboardPage() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="absolute bottom-full left-0 mb-3 w-72 bg-white text-neo-fg border-4 border-black rounded-xl shadow-[4px_4px_0px_#000] z-30 overflow-hidden"
+                      className="absolute bottom-full right-0 mb-3 w-[200px] sm:w-64 bg-white text-neo-fg border-4 border-black rounded-xl shadow-[4px_4px_0px_#000] z-50 overflow-hidden"
                     >
                       <div className="px-4 py-3 border-b-4 border-black bg-neo-bg text-xs font-black uppercase tracking-widest">
                         Pilih Model AI
@@ -336,90 +363,30 @@ export default function DashboardPage() {
                   )}
                 </AnimatePresence>
               </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              {/* Settings Button & Indicator */}
-              <div className="flex items-center gap-2 bg-gray-100 p-2 rounded-xl neo-border">
-                <span className="font-bold text-xs px-2 text-gray-500 uppercase tracking-widest hidden sm:block">
-                  {questionCount} Soal • {difficulty} {timeLimit > 0 ? `• ${timeLimit}m` : ''}
-                </span>
-                <button 
-                  onClick={() => setShowSettings(true)}
-                  className="bg-white p-2 rounded-lg border-2 border-black/20 hover:bg-gray-200 transition-colors"
-                  title="Pengaturan Kuis"
-                >
-                  <Settings size={20} className="text-neo-fg" />
-                </button>
-              </div>
 
               {/* Generate Button */}
               <button 
                 onClick={handleGenerate}
                 disabled={loading || (!topic.trim() && !file)}
-                className="bg-neo-fg text-white p-4 rounded-xl neo-border border-neo-fg hover:bg-gray-800 transition-transform active:translate-y-1 disabled:opacity-50 flex items-center justify-center gap-2"
+                className={`p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
+                  (!topic.trim() && !file) || loading 
+                    ? 'text-gray-300 cursor-not-allowed' 
+                    : 'text-black hover:bg-gray-100 active:scale-95'
+                }`}
+                title="Kirim"
               >
-                {loading ? <Loader2 size={24} className="animate-spin" /> : <Send size={24} />}
+                {loading ? <Loader2 size={24} className="animate-spin text-gray-500" /> : <Send size={24} fill="currentColor" strokeWidth={1} />}
               </button>
             </div>
           </div>
 
-          {/* Settings Popup Overlay */}
-          <AnimatePresence>
-            {showSettings && (
-              <motion.div 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="absolute inset-0 bg-white/95 backdrop-blur-sm z-20 rounded-3xl flex items-center justify-center p-6"
-                onClick={() => setShowSettings(false)}
-              >
-                <motion.div 
-                  initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                  transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                  className="bg-white neo-border neo-shadow rounded-2xl max-w-md w-full relative max-h-[90vh] flex flex-col overflow-hidden"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="p-6 md:p-8 pb-4 border-b-2 border-black/10 bg-white z-10 flex-shrink-0 relative">
-                    <button 
-                      onClick={() => setShowSettings(false)}
-                      className="absolute top-4 right-4 p-2 hover:bg-gray-200 rounded-lg transition-colors"
-                    >
-                      <X size={24} />
-                    </button>
-                    <h3 className="text-2xl font-black">Pengaturan Kuis ⚙️</h3>
-                  </div>
-                  
-                  <div className="p-6 md:p-8 pt-4 overflow-y-auto flex-1">
-                    <QuizSettings
-                      questionCount={questionCount}
-                      setQuestionCount={setQuestionCount}
-                      difficulty={difficulty}
-                      setDifficulty={setDifficulty}
-                      timeLimit={timeLimit}
-                      setTimeLimit={setTimeLimit}
-                    />
 
-                    <button 
-                      onClick={handleSaveSettings}
-                      className="neo-button w-full bg-neo-yellow mt-6"
-                    >
-                      Simpan Pengaturan
-                    </button>
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </div>
 
       {/* Recent Quizzes Bento Section */}
-      <div className="neo-card bg-white mt-12">
-        <div className="flex justify-between items-center mb-6 border-b-4 border-black pb-4">
+      <div className="neo-card bg-white mt-8 md:mt-12">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 border-b-4 border-black pb-4">
           <h2 className="text-2xl md:text-3xl font-black flex items-center gap-3">
             <div className="bg-neo-orange p-2 rounded-full neo-border">
               <Sparkles size={24} className="text-white" />
@@ -427,7 +394,7 @@ export default function DashboardPage() {
             Kuis Terakhir
           </h2>
           {recentQuizzes.length > 0 && (
-            <Link href="/dashboard/library" className="font-bold hover:underline decoration-4 underline-offset-4 decoration-neo-pink">
+            <Link href="/dashboard/library" className="font-bold hover:underline decoration-4 underline-offset-4 decoration-neo-pink text-center sm:text-left">
               Lihat Semua
             </Link>
           )}
@@ -465,6 +432,63 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
+
+      {/* Settings Popup Overlay (Rendered via Portal for z-index safety) */}
+      {mounted && createPortal(
+        <AnimatePresence>
+          {showSettings && (
+            <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 pointer-events-none">
+              {/* Backdrop */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 bg-black/40 pointer-events-auto"
+                onClick={() => setShowSettings(false)}
+              />
+              
+              {/* Modal Content */}
+              <motion.div 
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                className="bg-white neo-border neo-shadow rounded-3xl max-w-lg w-full relative max-h-[85vh] flex flex-col overflow-hidden pointer-events-auto"
+              >
+                <div className="p-4 sm:p-6 md:p-8 pb-4 border-b-4 border-black bg-white z-10 flex-shrink-0 relative flex items-center justify-between">
+                  <h3 className="text-xl sm:text-2xl font-black">Pengaturan Kuis ⚙️</h3>
+                  <button 
+                    onClick={() => setShowSettings(false)}
+                    className="p-2 hover:bg-gray-200 rounded-xl transition-colors border-2 border-transparent hover:border-black"
+                  >
+                    <X size={24} />
+                  </button>
+                </div>
+                
+                <div className="p-4 sm:p-6 md:p-8 pt-6 overflow-y-auto flex-1">
+                  <QuizSettings
+                    questionCount={questionCount}
+                    setQuestionCount={setQuestionCount}
+                    difficulty={difficulty}
+                    setDifficulty={setDifficulty}
+                    timeLimit={timeLimit}
+                    setTimeLimit={setTimeLimit}
+                  />
+
+                  <button 
+                    onClick={handleSaveSettings}
+                    className="neo-button w-full bg-neo-yellow mt-8 shadow-[4px_4px_0px_#000] py-4 text-lg"
+                  >
+                    Simpan Pengaturan
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 }
