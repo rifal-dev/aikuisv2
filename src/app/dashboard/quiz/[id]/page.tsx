@@ -353,18 +353,31 @@ export default function QuizExecutionPage() {
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-neo-bg w-full">
-      {/* Sidebar Navigasi */}
+      {/* Sidebar Navigasi (Horizontal on Mobile, Vertical on Desktop) */}
       <div className="w-full md:w-72 bg-white border-b-4 md:border-b-0 md:border-r-4 border-black flex flex-col flex-shrink-0 md:h-screen z-30">
-        <div className="p-4 border-b-4 border-black bg-neo-yellow">
-          <h2 className="font-black text-base leading-tight line-clamp-2" title={quiz.topic}>{quiz.topic}</h2>
+        <div className="p-3 md:p-4 border-b-4 border-black bg-neo-yellow flex items-center justify-between">
+          <h2 className="font-black text-sm md:text-base leading-tight line-clamp-1 md:line-clamp-2 flex-1 mr-2" title={quiz.topic}>{quiz.topic}</h2>
+          
+          {/* Timer Display Mobile Only - Top Right */}
+          <div className="md:hidden">
+            {timeRemaining !== null && (
+              <div className={`px-3 py-1 rounded-full border-2 border-black flex items-center gap-1 font-black text-sm ${
+                timerUrgent ? 'bg-red-500 text-white animate-pulse' : timerWarning ? 'bg-amber-400' : 'bg-white'
+              }`}>
+                <Timer size={14} strokeWidth={3} />
+                {formatTime(timeRemaining)}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="p-3 flex-1 overflow-y-auto">
-          <div className="flex items-center gap-2 font-bold text-gray-500 mb-3 uppercase text-xs tracking-widest">
+        {/* Question Navigation: Horizontal scroll on mobile, Grid on desktop */}
+        <div className="p-3 md:flex-1 overflow-x-auto md:overflow-y-auto bg-gray-50 md:bg-white">
+          <div className="hidden md:flex items-center gap-2 font-bold text-gray-500 mb-3 uppercase text-xs tracking-widest">
             <LayoutGrid size={14} /> Navigasi Soal
           </div>
 
-          <div className="grid grid-cols-8 md:grid-cols-6 gap-1.5">
+          <div className="flex md:grid md:grid-cols-6 gap-2 md:gap-1.5 pb-2 md:pb-0 w-max md:w-auto">
             {quiz.questions.map((_, idx) => {
               const isAnswered = !!selectedAnswers[idx];
               const isCurrent = currentQuestionIndex === idx;
@@ -373,12 +386,12 @@ export default function QuizExecutionPage() {
                   key={idx}
                   onClick={() => setCurrentQuestionIndex(idx)}
                   className={[
-                    'aspect-square rounded-lg border-2 font-bold text-xs flex items-center justify-center transition-all',
+                    'w-10 h-10 md:w-auto md:aspect-square flex-shrink-0 rounded-lg border-2 font-bold text-xs flex items-center justify-center transition-all',
                     isCurrent ? 'border-black scale-110 shadow-[2px_2px_0px_#000] z-10' : 'border-black/20 hover:border-black/50',
                     isCurrent && isAnswered ? 'bg-neo-green text-black' : '',
                     isCurrent && !isAnswered ? 'bg-neo-yellow text-black' : '',
                     !isCurrent && isAnswered ? 'bg-neo-green text-black border-black' : '',
-                    !isCurrent && !isAnswered ? 'bg-gray-50 text-gray-400' : '',
+                    !isCurrent && !isAnswered ? 'bg-white text-gray-400' : '',
                   ].join(' ')}
                 >
                   {idx + 1}
@@ -388,9 +401,9 @@ export default function QuizExecutionPage() {
           </div>
         </div>
 
-        {/* Timer Display */}
+        {/* Timer Display Desktop Only */}
         {timeRemaining !== null && (
-          <div className={`p-3 border-t-4 border-black transition-colors ${
+          <div className={`hidden md:block p-3 border-t-4 border-black transition-colors ${
             timerUrgent ? 'bg-red-100 animate-pulse' : timerWarning ? 'bg-amber-50' : 'bg-neo-purple/10'
           }`}>
             <div className="flex items-center gap-2 mb-1">
@@ -420,11 +433,13 @@ export default function QuizExecutionPage() {
           </div>
         )}
 
-        <div className="p-3 border-t-4 border-black bg-gray-50">
-          <div className="font-bold text-sm mb-2">Terjawab: {answeredCount} / {totalQuestions}</div>
-          <div className="h-3 w-full bg-white border-2 border-black rounded-full overflow-hidden">
+        {/* Progress Bar (Bottom of Sidebar/Top bar) */}
+        <div className="p-2 md:p-3 border-t-4 border-black bg-white md:bg-gray-50 flex items-center md:block gap-3">
+          <div className="font-bold text-xs md:text-sm md:mb-2 whitespace-nowrap">Terjawab: <span className="md:hidden">{answeredCount}/{totalQuestions}</span></div>
+          <div className="h-2 md:h-3 w-full bg-gray-200 md:bg-white border-2 border-black rounded-full overflow-hidden flex-1">
             <div className="h-full bg-neo-green transition-all" style={{ width: `${(answeredCount / totalQuestions) * 100}%` }}></div>
           </div>
+          <div className="hidden md:block text-right text-xs font-bold mt-1">{answeredCount} / {totalQuestions}</div>
         </div>
       </div>
 
@@ -439,9 +454,9 @@ export default function QuizExecutionPage() {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -20 }}
                 transition={{ duration: 0.3 }}
-                className="bg-white border-4 border-black rounded-2xl p-6 md:p-10 shadow-[8px_8px_0px_#000] relative"
+                className="bg-white border-4 border-black rounded-2xl p-5 md:p-10 shadow-[4px_4px_0px_#000] md:shadow-[8px_8px_0px_#000] relative mt-4 md:mt-0"
               >
-                <div className="absolute -top-4 -left-4 bg-neo-blue text-white font-black px-4 py-2 rounded-xl border-4 border-black shadow-[4px_4px_0px_#000] rotate-[-5deg] text-sm">
+                <div className="absolute -top-4 -left-2 md:-left-4 bg-neo-blue text-white font-black px-3 py-1.5 md:px-4 md:py-2 rounded-xl border-4 border-black shadow-[4px_4px_0px_#000] rotate-[-5deg] text-xs md:text-sm">
                   Soal {currentQuestionIndex + 1}
                 </div>
 
@@ -474,14 +489,14 @@ export default function QuizExecutionPage() {
         </div>
 
         {/* Bottom Bar Sticky */}
-        <div className="absolute bottom-0 left-0 w-full bg-white border-t-4 border-black p-4 md:p-5 flex items-center justify-between z-20">
+        <div className="absolute bottom-0 left-0 w-full bg-white border-t-4 border-black p-3 md:p-5 flex items-center justify-between z-20 pb-safe shadow-[0_-4px_0px_rgba(0,0,0,0.1)]">
           <button
             onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))}
             disabled={currentQuestionIndex === 0}
-            className="neo-button bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 py-3 px-4 md:px-6"
+            className="neo-button bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 md:gap-2 py-2.5 md:py-3 px-3 md:px-6"
           >
             <ChevronLeft size={20} strokeWidth={3} />
-            <span className="font-black text-sm md:text-base">Sebelumnya</span>
+            <span className="font-black text-sm md:text-base hidden sm:inline">Sebelumnya</span>
           </button>
 
           {currentQuestionIndex === totalQuestions - 1 ? (
@@ -489,18 +504,18 @@ export default function QuizExecutionPage() {
               onClick={handleSubmit}
               disabled={!isAllAnswered || isSaving}
               title={!isAllAnswered ? `Masih ada ${totalQuestions - answeredCount} soal yang belum dijawab` : 'Kirim Jawaban'}
-              className="neo-button bg-neo-green disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 py-3 px-6 md:px-8 shadow-[4px_4px_0px_#000]"
+              className="neo-button bg-neo-green disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 py-2.5 md:py-3 px-4 md:px-8 shadow-[4px_4px_0px_#000]"
             >
               {isSaving ? (
-                <><Loader2 className="animate-spin" size={20} /><span className="font-black hidden md:inline">Menyimpan...</span></>
+                <><Loader2 className="animate-spin" size={20} /><span className="font-black text-sm md:text-base">Menyimpan...</span></>
               ) : (
-                <><span className="font-black">Kirim Jawaban</span> <Send size={18} strokeWidth={3} /></>
+                <><span className="font-black text-sm md:text-base">Kirim Jawaban</span> <Send size={18} strokeWidth={3} /></>
               )}
             </button>
           ) : (
             <button
               onClick={() => setCurrentQuestionIndex(prev => Math.min(totalQuestions - 1, prev + 1))}
-              className="neo-button bg-neo-yellow flex items-center gap-2 py-3 px-4 md:px-6 shadow-[4px_4px_0px_#000]"
+              className="neo-button bg-neo-yellow flex items-center gap-1 md:gap-2 py-2.5 md:py-3 px-4 md:px-6 shadow-[4px_4px_0px_#000]"
             >
               <span className="font-black text-sm md:text-base">Selanjutnya</span>
               <ChevronRight size={20} strokeWidth={3} />

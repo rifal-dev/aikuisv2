@@ -50,23 +50,23 @@ export default function SavedQuizzesPage() {
   return (
     <div className="space-y-10">
       {/* Header Section */}
-      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-6 bg-neo-yellow p-8 rounded-3xl border-4 border-black shadow-[8px_8px_0px_#000]">
-        <div className="text-black">
-          <h1 className="text-4xl md:text-5xl font-black mb-2 uppercase tracking-tight flex items-center gap-3">
-            <Bookmark size={40} className="hidden md:block" fill="currentColor" />
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-end gap-4 md:gap-6 bg-neo-yellow p-5 md:p-8 rounded-2xl md:rounded-3xl border-4 border-black shadow-[4px_4px_0px_#000] md:shadow-[8px_8px_0px_#000]">
+        <div className="text-black text-center md:text-left">
+          <h1 className="text-3xl md:text-5xl font-black mb-1 md:mb-2 uppercase tracking-tight flex items-center justify-center md:justify-start gap-2 md:gap-3">
+            <Bookmark size={32} className="hidden md:block" fill="currentColor" />
             Kuis Tersimpan
           </h1>
-          <p className="font-bold text-lg md:text-xl text-black/80">Kumpulan kuis yang kamu simpan buat dipelajari nanti.</p>
+          <p className="font-bold text-base md:text-xl text-black/80">Kumpulan kuis yang kamu simpan buat dipelajari nanti.</p>
         </div>
         
         {/* Search Bar */}
         <div className="relative w-full lg:max-w-md group">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-            <Search className="h-6 w-6 text-black" />
+            <Search className="h-5 w-5 md:h-6 md:w-6 text-black" />
           </div>
           <input
             type="text"
-            className="w-full bg-white text-black border-4 border-black rounded-2xl pl-12 pr-4 py-4 font-black text-lg shadow-[4px_4px_0px_#000] focus:shadow-[6px_6px_0px_#000] focus:outline-none focus:-translate-y-1 transition-all placeholder:text-gray-400 placeholder:font-bold"
+            className="w-full bg-white text-black border-4 border-black rounded-2xl pl-10 md:pl-12 pr-4 py-3 md:py-4 font-black text-base md:text-lg shadow-[4px_4px_0px_#000] focus:shadow-[6px_6px_0px_#000] focus:outline-none focus:-translate-y-1 transition-all placeholder:text-gray-400 placeholder:font-bold"
             placeholder="Cari kuis tersimpan..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

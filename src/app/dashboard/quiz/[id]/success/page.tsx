@@ -78,11 +78,11 @@ export default function QuizSuccessPage() {
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
       className="max-w-3xl mx-auto mt-12"
     >
-      <div className="bg-white border-4 border-black rounded-3xl p-8 md:p-12 shadow-[8px_8px_0px_#000] text-center relative overflow-hidden">
+      <div className="bg-white border-4 border-black rounded-3xl p-6 sm:p-8 md:p-12 shadow-[4px_4px_0px_#000] md:shadow-[8px_8px_0px_#000] text-center relative overflow-hidden">
         
         {/* Dekorasi Background */}
-        <div className="absolute -top-12 -left-12 w-40 h-40 bg-neo-yellow rounded-full opacity-30 border-4 border-black"></div>
-        <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-neo-pink rounded-full opacity-30 border-4 border-black"></div>
+        <div className="absolute -top-12 -left-12 w-32 h-32 md:w-40 md:h-40 bg-neo-yellow rounded-full opacity-30 border-4 border-black"></div>
+        <div className="absolute -bottom-12 -right-12 w-24 h-24 md:w-32 md:h-32 bg-neo-pink rounded-full opacity-30 border-4 border-black"></div>
 
         <div className="relative z-10 flex flex-col items-center">
           <motion.div 
