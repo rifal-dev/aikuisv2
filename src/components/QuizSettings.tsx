@@ -36,9 +36,9 @@ function OptionCard({
       onClick={onClick}
       disabled={disabled}
       className={[
-        'relative px-2 py-3 rounded-xl border-3 transition-all',
+        'relative px-2 py-3 md:py-4 rounded-2xl border-4 transition-all',
         'hover:-translate-y-1 active:translate-y-0 select-none flex flex-col items-center justify-center text-center',
-        `${color} border-black hover:border-black shadow-[2px_2px_0px_#000] hover:shadow-[4px_4px_0px_#000] hover:bg-gray-50`,
+        `${color} border-black shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] hover:bg-gray-50`,
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
       ].join(' ')}
     >
@@ -75,11 +75,11 @@ function OptionCardSelectable({
       onClick={onClick}
       disabled={disabled}
       className={[
-        'relative px-2 py-3 rounded-xl border-3 transition-all',
+        'relative px-2 py-3 md:py-4 rounded-2xl border-4 transition-all',
         'hover:-translate-y-1 active:translate-y-0 select-none flex flex-col items-center justify-center text-center',
         selected
-          ? `${activeColor} border-black shadow-[4px_4px_0px_#000] scale-[1.02]`
-          : `${color} border-black hover:border-black shadow-[2px_2px_0px_#000] hover:shadow-[4px_4px_0px_#000] hover:bg-gray-50`,
+          ? `${activeColor} border-black shadow-[6px_6px_0px_#000] -translate-y-1`
+          : `${color} border-black shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] hover:bg-gray-50`,
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
       ].join(' ')}
     >
@@ -140,8 +140,8 @@ function CustomInput({
   return (
     <div
       className={[
-        'flex items-center gap-2 rounded-xl border-3 px-4 py-3 transition-all mt-3',
-        'border-black bg-white shadow-[4px_4px_0px_#000]',
+        'flex items-center gap-2 rounded-2xl border-4 px-4 py-3 md:py-4 transition-all mt-4',
+        'border-black bg-white shadow-[4px_4px_0px_#000] focus-within:shadow-[6px_6px_0px_#000] focus-within:-translate-y-1',
         disabled ? 'opacity-50 cursor-not-allowed' : '',
       ].join(' ')}
     >
@@ -175,7 +175,7 @@ function SettingSection({
 }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 mb-2 border-b-2 border-black/10 pb-2">
+      <div className="flex items-center gap-2 mb-4 border-b-4 border-black pb-3">
         {icon}
         <label className="font-black text-xl text-black uppercase tracking-tight">{title}</label>
       </div>
@@ -219,19 +219,21 @@ export default function QuizSettings({
     <div className="space-y-6">
       {/* ── Jumlah Soal ─────────────────────────────────────── */}
       <SettingSection
-        icon={<Hash size={20} className="text-neo-blue" strokeWidth={3} />}
+        icon={<Hash size={24} className="text-neo-blue" strokeWidth={3} />}
         title="Jumlah Soal"
       >
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-3 md:gap-4">
           {QUESTION_PRESETS.map((p) => (
-            <OptionCard
+            <OptionCardSelectable
               key={p.value}
               value={p.value}
               label={p.label}
+              selected={questionCount === p.value}
               onClick={() => {
                 setQuestionCount(p.value);
               }}
               disabled={disabled}
+              activeColor="bg-neo-blue"
             />
           ))}
         </div>
@@ -251,10 +253,10 @@ export default function QuizSettings({
 
       {/* ── Tingkat Kesulitan ────────────────────────────────── */}
       <SettingSection
-        icon={<Gauge size={20} className="text-neo-orange" strokeWidth={3} />}
+        icon={<Gauge size={24} className="text-neo-orange" strokeWidth={3} />}
         title="Tingkat Kesulitan"
       >
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-3 md:gap-4">
           {DIFFICULTY_PRESETS.map((p) => (
             <OptionCardSelectable
               key={p.value}
@@ -272,19 +274,21 @@ export default function QuizSettings({
 
       {/* ── Waktu Pengerjaan ─────────────────────────────────── */}
       <SettingSection
-        icon={<Timer size={20} className="text-neo-purple" strokeWidth={3} />}
+        icon={<Timer size={24} className="text-neo-purple" strokeWidth={3} />}
         title="Waktu Pengerjaan"
       >
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-3 md:gap-4">
           {TIME_PRESETS.map((p) => (
-            <OptionCard
+            <OptionCardSelectable
               key={p.value}
               value={p.value === 0 ? '∞' : `${p.value}`}
               label={p.label}
+              selected={timeLimit === p.value}
               onClick={() => {
                 setTimeLimit(p.value);
               }}
               disabled={disabled}
+              activeColor="bg-neo-purple text-white"
             />
           ))}
         </div>
