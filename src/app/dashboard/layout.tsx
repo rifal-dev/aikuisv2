@@ -49,8 +49,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-neo-bg">
-      {/* Sidebar (Sticky) */}
-      <aside className="w-full md:w-64 border-b-4 md:border-b-0 md:border-r-4 border-black bg-white flex flex-col md:sticky md:top-0 md:h-screen">
+      {/* Sidebar (Desktop Only) */}
+      <aside className="hidden md:flex w-full md:w-64 border-r-4 border-black bg-white flex-col sticky top-0 h-screen">
         <div className="p-6 border-b-4 border-black">
           <Link href="/dashboard" className="flex items-center gap-2 group">
             <div className="bg-neo-yellow neo-border p-2 rounded-xl neo-shadow-sm group-hover:-rotate-6 transition-transform">
@@ -82,7 +82,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="p-6 border-t-4 border-black">
           <button 
             onClick={logout}
-            className="neo-button bg-neo-pink w-full flex items-center justify-center gap-2 text-neo-fg hover:bg-red-400 hover:text-white"
+            className="neo-button bg-red-500 w-full flex items-center justify-center gap-2 text-white hover:bg-red-600"
           >
             <LogOut size={20} />
             Keluar
@@ -91,18 +91,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 w-full overflow-y-auto">
-        <div className="max-w-6xl mx-auto space-y-8 p-6 lg:p-12">
-          <header className="flex justify-between items-center bg-white neo-border px-6 py-4 rounded-2xl neo-shadow-sm">
-            <div className="inline-flex items-center gap-2">
-              <span className="font-extrabold text-xl">Halo, {user.displayName?.split(' ')[0] || 'User'}!</span>
-              <span className="text-2xl">👋</span>
+      <main className="flex-1 w-full overflow-y-auto pb-24 md:pb-0">
+        <div className="max-w-6xl mx-auto space-y-8 p-4 sm:p-6 lg:p-12">
+          {/* Mobile Header (Shows Logo on Mobile) */}
+          <header className="flex justify-between items-center bg-white neo-border px-4 py-3 sm:px-6 sm:py-4 rounded-2xl neo-shadow-sm mt-2 md:mt-0">
+            <div className="flex items-center gap-2">
+              {/* Show logo on mobile only since desktop has it in sidebar */}
+              <div className="md:hidden bg-neo-yellow neo-border p-1.5 rounded-lg mr-2">
+                <BrainCircuit size={20} className="text-neo-fg" />
+              </div>
+              <span className="font-extrabold text-lg sm:text-xl truncate max-w-[150px] sm:max-w-xs">
+                Halo, {user.displayName?.split(' ')[0] || 'User'}!
+              </span>
+              <span className="text-xl sm:text-2xl">👋</span>
             </div>
             {user.photoURL && (
               <img 
                 src={user.photoURL} 
                 alt="Profile" 
-                className="w-12 h-12 rounded-xl neo-border neo-shadow-sm bg-neo-yellow"
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl neo-border neo-shadow-sm bg-neo-yellow object-cover"
                 referrerPolicy="no-referrer"
               />
             )}
@@ -110,6 +117,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </div>
       </main>
+
+      {/* Bottom Navigation (Mobile Only) */}
+      <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t-4 border-black flex items-center justify-around p-2 z-50">
+        {navLinks.map((link) => {
+            const isActive = pathname === link.href;
+            const Icon = link.icon;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all ${
+                  isActive ? 'bg-neo-yellow neo-border -translate-y-2 shadow-[2px_2px_0px_#000]' : 'text-gray-500 hover:text-black'
+                }`}
+                style={{ minWidth: '64px' }}
+              >
+                <Icon size={24} className={isActive ? "text-black" : ""} />
+                <span className={`text-[10px] font-black uppercase mt-1 ${isActive ? "text-black" : ""}`}>{link.label}</span>
+              </Link>
+            );
+          })}
+      </nav>
     </div>
   );
 }
