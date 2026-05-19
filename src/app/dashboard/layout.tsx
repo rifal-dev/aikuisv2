@@ -36,6 +36,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: '/dashboard/profile', label: 'Profil', icon: User },
   ];
 
+  // Sembunyikan sidebar saat user sedang mengerjakan kuis
+  const isQuizExecution = pathname.match(/^\/dashboard\/quiz\/[^\/]+$/);
+
+  if (isQuizExecution) {
+    return (
+      <div className="min-h-screen bg-neo-bg">
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-neo-bg">
       {/* Sidebar (Sticky) */}

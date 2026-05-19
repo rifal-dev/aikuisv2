@@ -12,11 +12,7 @@ import QuizCard from '@/components/QuizCard';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const AI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Tercepat)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Paling Pintar)' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (Seimbang)' },
-  { id: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro (Legacy)' },
-  { id: 'gemini-1.5-flash', label: 'Gemini 1.5 Flash (Legacy)' }
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }
 ];
 
 export default function DashboardPage() {
@@ -108,10 +104,28 @@ export default function DashboardPage() {
     setShowModelDropdown(false);
   };
 
+  const ALLOWED_TYPES = ['.pdf', '.docx', '.txt'];
+  const MAX_FILE_MB = 5;
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      setFile(e.target.files[0]);
-      showInfo(`File terpilih: ${e.target.files[0].name}`);
+      const selectedFile = e.target.files[0];
+      const ext = '.' + selectedFile.name.split('.').pop()?.toLowerCase();
+      
+      if (!ALLOWED_TYPES.includes(ext)) {
+        showError(`Format tidak didukung. Gunakan: ${ALLOWED_TYPES.join(', ')}`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      
+      if (selectedFile.size > MAX_FILE_MB * 1024 * 1024) {
+        showError(`File terlalu besar. Maksimal ${MAX_FILE_MB}MB.`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      
+      setFile(selectedFile);
+      showInfo(`File siap: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(0)} KB)`);
     }
   };
 
@@ -135,18 +149,28 @@ export default function DashboardPage() {
     try {
       setLoading(true);
 
-      if (file) {
-        showInfo('Sistem baca file sedang dibangun. File ready: ' + file.name);
-        setLoading(false);
-        return;
-      }
+      let res: Response;
 
-      // Generate via Prompt
-      const res = await fetch('/api/generate-quiz', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty, model: selectedModel }),
-      });
+      if (file) {
+        // ── Mode Dokumen ─────────────────────────────────────────────────────
+        showInfo('Membaca dokumen dan mengirim ke AI...');
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('questionCount', String(questionCount));
+        formData.append('difficulty', difficulty);
+
+        res = await fetch('/api/generate-quiz', {
+          method: 'POST',
+          body: formData, // Tanpa Content-Type header, browser otomatis set multipart/form-data
+        });
+      } else {
+        // ── Mode Prompt / Topik ──────────────────────────────────────────────
+        res = await fetch('/api/generate-quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty }),
+        });
+      }
 
       const data = await res.json();
 
@@ -157,12 +181,12 @@ export default function DashboardPage() {
       const quizResult = data.data;
 
       const docRef = await addDoc(collection(db, 'quizzes'), {
-        topic: quizResult.title || topic,
-        originalPrompt: topic,
+        topic: quizResult.title || (file ? file.name : topic),
+        originalPrompt: file ? `[Dokumen: ${file.name}]` : topic,
         userId: user.uid,
         questions: quizResult.questions,
         difficulty,
-        method: 'prompt',
+        method: file ? 'document' : 'prompt',
         savedForLater: false,
         createdAt: serverTimestamp(),
       });
@@ -230,7 +254,7 @@ export default function DashboardPage() {
                 ref={fileInputRef} 
                 onChange={handleFileChange} 
                 className="hidden" 
-                accept=".pdf,.doc,.docx,.txt"
+                accept=".pdf,.docx,.txt"
               />
               <button 
                 onClick={() => fileInputRef.current?.click()}

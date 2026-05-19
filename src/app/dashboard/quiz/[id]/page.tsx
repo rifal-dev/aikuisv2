@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
-import { ArrowRight, BrainCircuit, CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import { BrainCircuit, CheckCircle2, Loader2, XCircle, ChevronLeft, ChevronRight, LayoutGrid, Send } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface Question {
   question: string;
@@ -30,12 +31,33 @@ export default function QuizExecutionPage() {
   const router = useRouter();
   const { error: showError } = useToast();
 
+  const STORAGE_KEY = `quiz_answers_${id}`;
+  const STORAGE_IDX_KEY = `quiz_index_${id}`;
+
   const [quiz, setQuiz] = useState<QuizData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(() => {
+    if (typeof window === 'undefined') return 0;
+    const saved = sessionStorage.getItem(`quiz_index_${id}`);
+    return saved ? parseInt(saved, 10) : 0;
+  });
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>(() => {
+    if (typeof window === 'undefined') return {};
+    const saved = sessionStorage.getItem(`quiz_answers_${id}`);
+    return saved ? JSON.parse(saved) : {};
+  });
   const [isFinished, setIsFinished] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Persist answers to sessionStorage whenever they change
+  useEffect(() => {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(selectedAnswers));
+  }, [selectedAnswers, STORAGE_KEY]);
+
+  // Persist current index
+  useEffect(() => {
+    sessionStorage.setItem(STORAGE_IDX_KEY, String(currentQuestionIndex));
+  }, [currentQuestionIndex, STORAGE_IDX_KEY]);
 
   useEffect(() => {
     const fetchQuiz = async () => {
@@ -62,7 +84,7 @@ export default function QuizExecutionPage() {
 
   if (loading) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4">
         <Loader2 className="animate-spin text-neo-purple" size={48} />
         <p className="font-bold text-lg">Mempersiapkan Kuis...</p>
       </div>
@@ -73,197 +95,312 @@ export default function QuizExecutionPage() {
 
   const currentQuestion = quiz.questions[currentQuestionIndex];
   const totalQuestions = quiz.questions.length;
-  const isLastQuestion = currentQuestionIndex === totalQuestions - 1;
 
   const handleSelectAnswer = (option: string) => {
     if (isFinished) return;
-    setSelectedAnswers({
-      ...selectedAnswers,
-      [currentQuestionIndex]: option
-    });
+    setSelectedAnswers(prev => ({ ...prev, [currentQuestionIndex]: option }));
   };
 
-  const handleNext = async () => {
-    if (isLastQuestion) {
-      setIsSaving(true);
-      // Calculate score
-      let score = 0;
-      quiz.questions.forEach((q, idx) => {
-        if (selectedAnswers[idx] === q.correctAnswer) score++;
-      });
-      
-      // Save score to Firebase
-      try {
-        const docRef = doc(db, 'quizzes', id);
-        const newPlayCount = (quiz.playCount || 0) + 1;
-        const updates: any = { 
-          lastPlayedAt: serverTimestamp(),
-          savedForLater: false,
-          highestScore: score, // Selalu simpan skor terakhir (latest)
-          playCount: newPlayCount
-        };
-        
-        await updateDoc(docRef, updates);
-      } catch (e) {
-        console.error("Failed to save score:", e);
-      } finally {
-        setIsSaving(false);
-        setIsFinished(true);
-      }
-    } else {
-      setCurrentQuestionIndex(prev => prev + 1);
-    }
-  };
-
-  if (isFinished) {
+  const handleSubmit = async () => {
+    setIsSaving(true);
     let score = 0;
     quiz.questions.forEach((q, idx) => {
       if (selectedAnswers[idx] === q.correctAnswer) score++;
     });
 
-    return (
-      <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in zoom-in duration-500">
-        <div className="neo-card bg-neo-yellow text-center p-12 relative overflow-hidden group">
-          {/* Decorative accents */}
-          <div className="absolute top-4 left-4 bg-white p-2 rounded-full neo-border">
-            <span className="w-4 h-4 bg-neo-pink rounded-full block"></span>
-          </div>
-          <div className="absolute bottom-4 right-4 bg-white p-2 rounded-full neo-border">
-            <span className="w-4 h-4 bg-neo-green rounded-full block"></span>
-          </div>
-          <div className="absolute top-1/2 left-8 w-12 h-12 bg-neo-purple rounded-full opacity-50 blur-sm pointer-events-none" />
-          <div className="absolute top-1/4 right-12 w-16 h-16 bg-neo-orange rounded-full opacity-50 blur-sm pointer-events-none" />
+    try {
+      const docRef = doc(db, 'quizzes', id);
+      await updateDoc(docRef, {
+        lastPlayedAt: serverTimestamp(),
+        savedForLater: false,
+        highestScore: score,
+        playCount: increment(1),
+      });
+      sessionStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(STORAGE_IDX_KEY);
+    } catch (e) {
+      console.error('Failed to save score:', e);
+    } finally {
+      setIsSaving(false);
+      setIsFinished(true);
+    }
+  };
 
-          <h2 className="text-4xl md:text-5xl font-black mb-6 relative z-10">Kuis Selesai! 🎉</h2>
-          <div className="text-2xl font-bold mb-4 relative z-10">Skor Kamu:</div>
-          <div className="text-7xl md:text-8xl font-black bg-white inline-block px-12 py-6 rounded-3xl neo-border shadow-[4px_4px_0px_#000] relative z-10 hover:scale-105 transition-transform cursor-default">
-            {score}/{totalQuestions}
+  // ---- Results Screen ----
+  if (isFinished) {
+    let score = 0;
+    quiz.questions.forEach((q, idx) => {
+      if (selectedAnswers[idx] === q.correctAnswer) score++;
+    });
+    const pct = Math.round((score / totalQuestions) * 100);
+    const isGreat = pct >= 80;
+    const isOk = pct >= 50 && pct < 80;
+
+    // Score label & color
+    const scoreLabel = isGreat ? '🏆 Luar Biasa!' : isOk ? '👍 Cukup Baik!' : '📚 Perlu Belajar Lagi';
+    const scoreAccent = isGreat ? 'bg-neo-green' : isOk ? 'bg-neo-yellow' : 'bg-neo-pink';
+
+    return (
+      <div className="min-h-screen bg-neo-bg">
+        {/* Score Hero — animated slide-in */}
+        <div className={`${scoreAccent} border-b-4 border-black`}>
+          <div className="max-w-4xl mx-auto px-6 py-10 md:py-16 flex flex-col md:flex-row items-center gap-8 md:gap-12">
+            {/* Score Circle */}
+            <motion.div 
+              initial={{ scale: 0, rotate: -180 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: "spring", stiffness: 100, damping: 20 }}
+              className="relative flex-shrink-0"
+            >
+              <div className="w-36 h-36 md:w-44 md:h-44 rounded-full bg-white border-4 border-black shadow-[6px_6px_0px_#000] flex flex-col items-center justify-center">
+                <span className="text-4xl md:text-5xl font-black leading-none">{score}</span>
+                <span className="text-sm font-bold text-gray-500 mt-1">dari {totalQuestions}</span>
+              </div>
+              {/* Animated ring */}
+              <svg className="absolute inset-0 -rotate-90 w-full h-full" viewBox="0 0 144 144">
+                <circle cx="72" cy="72" r="64" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="8" />
+                <circle
+                  cx="72" cy="72" r="64"
+                  fill="none"
+                  stroke="#1C1C1C"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 64}`}
+                  strokeDashoffset={`${2 * Math.PI * 64 * (1 - pct / 100)}`}
+                  className="transition-all duration-[1.5s] ease-out"
+                />
+              </svg>
+            </motion.div>
+
+            {/* Score Info */}
+            <motion.div 
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.3, duration: 0.5 }}
+              className="text-center md:text-left"
+            >
+              <p className="text-sm font-bold uppercase tracking-widest text-black/60 mb-1">{quiz.topic}</p>
+              <h1 className="text-3xl md:text-4xl font-black mb-2">{scoreLabel}</h1>
+              <p className="text-lg font-bold text-black/70">
+                Kamu menjawab benar <span className="font-black text-black">{score} dari {totalQuestions} soal</span> ({pct}%)
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3 justify-center md:justify-start">
+                <button
+                  onClick={() => router.push(`/dashboard/quiz/${id}`)}
+                  className="bg-white border-4 border-black rounded-xl py-2.5 px-6 font-black text-base shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] hover:-translate-y-0.5 transition-all"
+                >
+                  🔄 Ulangi Kuis
+                </button>
+                <button
+                  onClick={() => router.push('/dashboard/library')}
+                  className="bg-black text-white border-4 border-black rounded-xl py-2.5 px-6 font-black text-base shadow-[4px_4px_0px_rgba(0,0,0,0.3)] hover:bg-gray-800 transition-all"
+                >
+                  Kuis Saya →
+                </button>
+              </div>
+            </motion.div>
           </div>
         </div>
 
-        <div className="space-y-6">
-          <h3 className="text-3xl font-black flex items-center gap-3">
-            <div className="bg-neo-blue p-2 rounded-full neo-border">
-              <BrainCircuit size={24} className="text-neo-fg" />
+        {/* Review Section */}
+        <div className="max-w-4xl mx-auto px-6 py-8 space-y-4">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="bg-black p-2 rounded-xl">
+              <BrainCircuit size={20} className="text-white" />
             </div>
-            Review AI
-          </h3>
-          
+            <h2 className="text-xl font-black">Review Jawaban</h2>
+            <span className="ml-auto text-sm font-bold text-gray-500">{score} benar · {totalQuestions - score} salah</span>
+          </div>
+
           {quiz.questions.map((q, idx) => {
             const userAnswer = selectedAnswers[idx];
             const isCorrect = userAnswer === q.correctAnswer;
-            
             return (
-              <div key={idx} className={`neo-card p-8 border-4 ${isCorrect ? 'bg-neo-bg border-neo-green/50' : 'bg-neo-bg border-neo-pink/50'}`}>
-                <div className="flex gap-4 items-start mb-6">
-                  <div className={`flex-shrink-0 mt-1 bg-white p-2 rounded-full neo-border ${isCorrect ? 'text-neo-green shadow-[2px_2px_0px_#000]' : 'text-neo-pink shadow-[2px_2px_0px_#000]'}`}>
-                    {isCorrect ? <CheckCircle2 size={24} /> : <XCircle size={24} />}
-                  </div>
-                  <div className="w-full">
-                    <h4 className="font-black text-xl mb-4 leading-snug">{q.question}</h4>
-                    <div className="grid md:grid-cols-2 gap-4">
-                      <div className="flex items-start gap-2 bg-white p-4 rounded-xl border-2 border-black/10">
-                        <span className="font-extrabold w-32 flex-shrink-0 flex items-center gap-2">
-                          <span className={`w-3 h-3 rounded-full ${isCorrect ? 'bg-neo-green' : 'bg-neo-pink'}`}></span>
-                          Jawabanmu:
-                        </span>
-                        <span className={`font-bold ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
-                          {userAnswer || 'Tidak dijawab'}
-                        </span>
-                      </div>
-                      {!isCorrect && (
-                        <div className="flex items-start gap-2 bg-neo-green/20 p-4 rounded-xl border-2 border-neo-green">
-                          <span className="font-extrabold w-32 flex-shrink-0 flex items-center gap-2">
-                            <span className="w-3 h-3 bg-neo-green rounded-full"></span>
-                            Benar:
-                          </span>
-                          <span className="font-bold text-green-700">{q.correctAnswer}</span>
-                        </div>
-                      )}
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.1 }}
+                className={`rounded-2xl border-4 border-black overflow-hidden shadow-[4px_4px_0px_#000] transition-all`}
+              >
+                {/* Question Header */}
+                <div className={`flex items-center gap-3 px-5 py-3 border-b-4 border-black ${isCorrect ? 'bg-neo-green' : 'bg-neo-pink'}`}>
+                  <span className="font-black text-sm">No. {idx + 1}</span>
+                  {isCorrect
+                    ? <CheckCircle2 size={18} className="ml-auto" />
+                    : <XCircle size={18} className="ml-auto" />}
+                  <span className="font-black text-sm">{isCorrect ? 'Benar' : 'Salah'}</span>
+                </div>
+
+                <div className="bg-white p-5 space-y-4">
+                  {/* Question Text */}
+                  <p className="font-semibold text-base leading-relaxed text-gray-900">{q.question}</p>
+
+                  {/* Answers */}
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <div className={`rounded-xl border-2 p-3 text-sm ${isCorrect ? 'border-green-400 bg-green-50' : 'border-red-300 bg-red-50'}`}>
+                      <p className="font-black text-xs uppercase mb-1 text-gray-500">Jawabanmu</p>
+                      <p className={`font-bold ${isCorrect ? 'text-green-700' : 'text-red-600'}`}>{userAnswer || '—'}</p>
                     </div>
+                    {!isCorrect && (
+                      <div className="rounded-xl border-2 border-green-400 bg-green-50 p-3 text-sm">
+                        <p className="font-black text-xs uppercase mb-1 text-gray-500">Jawaban Benar</p>
+                        <p className="font-bold text-green-700">{q.correctAnswer}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* AI Explanation */}
+                  <div className="bg-gray-50 rounded-xl border-2 border-black/10 p-4">
+                    <p className="font-black text-xs uppercase text-gray-400 mb-2 flex items-center gap-1">
+                      <BrainCircuit size={12} /> Penjelasan AI
+                    </p>
+                    <p className="text-sm font-medium text-gray-700 leading-relaxed">{q.explanation}</p>
                   </div>
                 </div>
-                <div className="bg-white p-5 rounded-2xl border-2 border-black/20 shadow-[2px_2px_0px_rgba(0,0,0,0.1)]">
-                  <div className="font-black mb-2 flex items-center gap-2 text-neo-purple">
-                    <BrainCircuit size={18} /> Penjelasan AI:
-                  </div>
-                  <p className="text-gray-800 font-bold leading-relaxed">{q.explanation}</p>
-                </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
 
-        <button onClick={() => router.push('/dashboard')} className="neo-button bg-white w-full text-xl mt-8 flex justify-center py-4 hover:bg-neo-yellow">
-          Kembali ke Dashboard
-        </button>
+          <button
+            onClick={() => router.push('/dashboard/library')}
+            className="w-full mt-4 neo-button bg-white text-base flex justify-center py-3 hover:bg-neo-yellow"
+          >
+            Kembali ke Kuis Saya
+          </button>
+        </div>
       </div>
     );
   }
 
-  // Active Quiz View
-  const progressPercentage = ((currentQuestionIndex) / totalQuestions) * 100;
+  // ---- Active Quiz Screen ----
+  const answeredCount = Object.keys(selectedAnswers).length;
+  const isAllAnswered = answeredCount === totalQuestions;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      {/* Header & Progress */}
-      <div className="flex items-center justify-between bg-white neo-border p-4 rounded-2xl neo-shadow-sm sticky top-4 z-10">
-        <h2 className="font-extrabold text-xl truncate pr-4 px-4">{quiz.topic}</h2>
-        <div className="flex-shrink-0 font-black bg-neo-yellow neo-border px-6 py-2 rounded-xl">
-          {currentQuestionIndex + 1} / {totalQuestions}
+    <div className="flex flex-col md:flex-row h-screen bg-neo-bg w-full">
+      {/* Sidebar Navigasi */}
+      <div className="w-full md:w-72 bg-white border-b-4 md:border-b-0 md:border-r-4 border-black flex flex-col flex-shrink-0 md:h-screen z-30">
+        <div className="p-4 border-b-4 border-black bg-neo-yellow">
+          <h2 className="font-black text-base leading-tight line-clamp-2" title={quiz.topic}>{quiz.topic}</h2>
+        </div>
+
+        <div className="p-3 flex-1 overflow-y-auto">
+          <div className="flex items-center gap-2 font-bold text-gray-500 mb-3 uppercase text-xs tracking-widest">
+            <LayoutGrid size={14} /> Navigasi Soal
+          </div>
+
+          <div className="grid grid-cols-8 md:grid-cols-6 gap-1.5">
+            {quiz.questions.map((_, idx) => {
+              const isAnswered = !!selectedAnswers[idx];
+              const isCurrent = currentQuestionIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  onClick={() => setCurrentQuestionIndex(idx)}
+                  className={[
+                    'aspect-square rounded-lg border-2 font-bold text-xs flex items-center justify-center transition-all',
+                    isCurrent ? 'border-black scale-110 shadow-[2px_2px_0px_#000] z-10' : 'border-black/20 hover:border-black/50',
+                    isCurrent && isAnswered ? 'bg-neo-green text-black' : '',
+                    isCurrent && !isAnswered ? 'bg-neo-yellow text-black' : '',
+                    !isCurrent && isAnswered ? 'bg-neo-green text-black border-black' : '',
+                    !isCurrent && !isAnswered ? 'bg-gray-50 text-gray-400' : '',
+                  ].join(' ')}
+                >
+                  {idx + 1}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="p-3 border-t-4 border-black bg-gray-50">
+          <div className="font-bold text-sm mb-2">Terjawab: {answeredCount} / {totalQuestions}</div>
+          <div className="h-3 w-full bg-white border-2 border-black rounded-full overflow-hidden">
+            <div className="h-full bg-neo-green transition-all" style={{ width: `${(answeredCount / totalQuestions) * 100}%` }}></div>
+          </div>
         </div>
       </div>
-      
-      {/* Progress Bar */}
-      <div className="h-4 w-full bg-white neo-border rounded-full overflow-hidden">
-        <div 
-          className="h-full bg-neo-green border-r-4 border-black transition-all duration-300"
-          style={{ width: `${progressPercentage}%` }}
-        />
-      </div>
 
-      {/* Question Card */}
-      <div className="neo-card bg-white min-h-[400px] flex flex-col p-8 md:p-12 relative overflow-hidden">
-        <div className="absolute -left-10 -top-10 w-32 h-32 bg-neo-pink rounded-full opacity-20 pointer-events-none" />
-        <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-neo-blue rounded-full opacity-20 pointer-events-none" />
-
-        <h3 className="text-3xl md:text-4xl font-black mb-12 leading-snug relative z-10 text-center">
-          {currentQuestion.question}
-        </h3>
-
-        <div className="space-y-4 flex-1 relative z-10 max-w-2xl mx-auto w-full">
-          {currentQuestion.options.map((option, i) => {
-            const isSelected = selectedAnswers[currentQuestionIndex] === option;
-            return (
-              <button
-                key={i}
-                onClick={() => handleSelectAnswer(option)}
-                className={`w-full text-left p-6 rounded-2xl border-4 font-bold text-xl transition-all ${
-                  isSelected 
-                  ? 'border-black bg-neo-yellow translate-x-4 neo-shadow' 
-                  : 'border-transparent bg-gray-100 hover:border-black/20 hover:bg-gray-200'
-                }`}
+      {/* Konten Soal */}
+      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+        <div className="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 pb-32">
+          <div className="max-w-3xl mx-auto">
+            <AnimatePresence mode="wait">
+              <motion.div 
+                key={currentQuestionIndex}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+                className="bg-white border-4 border-black rounded-2xl p-6 md:p-10 shadow-[8px_8px_0px_#000] relative"
               >
-                {option}
-              </button>
-            );
-          })}
+                <div className="absolute -top-4 -left-4 bg-neo-blue text-white font-black px-4 py-2 rounded-xl border-4 border-black shadow-[4px_4px_0px_#000] rotate-[-5deg] text-sm">
+                  Soal {currentQuestionIndex + 1}
+                </div>
+
+              {/* Teks soal proporsional */}
+              <h3 className="text-lg md:text-xl font-semibold mt-4 mb-8 leading-relaxed text-gray-900">
+                {currentQuestion.question}
+              </h3>
+
+              <div className="space-y-3">
+                {currentQuestion.options.map((option, i) => {
+                  const isSelected = selectedAnswers[currentQuestionIndex] === option;
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => handleSelectAnswer(option)}
+                      className={`w-full text-left p-4 rounded-xl border-4 font-medium text-base transition-all ${
+                        isSelected
+                          ? 'border-black bg-neo-yellow translate-x-2 shadow-[4px_4px_0px_#000]'
+                          : 'border-transparent bg-gray-100 hover:border-black/20 hover:bg-gray-200'
+                      }`}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
+              </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
 
-        <div className="pt-12 flex justify-end relative z-10">
+        {/* Bottom Bar Sticky */}
+        <div className="absolute bottom-0 left-0 w-full bg-white border-t-4 border-black p-4 md:p-5 flex items-center justify-between z-20">
           <button
-            onClick={handleNext}
-            disabled={!selectedAnswers[currentQuestionIndex] || isSaving}
-            className="neo-button bg-neo-orange flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xl"
+            onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))}
+            disabled={currentQuestionIndex === 0}
+            className="neo-button bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 py-3 px-4 md:px-6"
           >
-            {isSaving ? (
-              <>Menyimpan... <Loader2 className="animate-spin" size={24} /></>
-            ) : isLastQuestion ? (
-              'Lihat Hasil'
-            ) : (
-              <>Selanjutnya <ArrowRight size={24} strokeWidth={3} /></>
-            )}
+            <ChevronLeft size={20} strokeWidth={3} />
+            <span className="font-black text-sm md:text-base">Sebelumnya</span>
           </button>
+
+          {currentQuestionIndex === totalQuestions - 1 ? (
+            <button
+              onClick={handleSubmit}
+              disabled={!isAllAnswered || isSaving}
+              title={!isAllAnswered ? `Masih ada ${totalQuestions - answeredCount} soal yang belum dijawab` : 'Kirim Jawaban'}
+              className="neo-button bg-neo-green disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 py-3 px-6 md:px-8 shadow-[4px_4px_0px_#000]"
+            >
+              {isSaving ? (
+                <><Loader2 className="animate-spin" size={20} /><span className="font-black hidden md:inline">Menyimpan...</span></>
+              ) : (
+                <><span className="font-black">Kirim Jawaban</span> <Send size={18} strokeWidth={3} /></>
+              )}
+            </button>
+          ) : (
+            <button
+              onClick={() => setCurrentQuestionIndex(prev => Math.min(totalQuestions - 1, prev + 1))}
+              className="neo-button bg-neo-yellow flex items-center gap-2 py-3 px-4 md:px-6 shadow-[4px_4px_0px_#000]"
+            >
+              <span className="font-black text-sm md:text-base">Selanjutnya</span>
+              <ChevronRight size={20} strokeWidth={3} />
+            </button>
+          )}
         </div>
       </div>
     </div>

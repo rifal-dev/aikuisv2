@@ -1,10 +1,63 @@
 'use client';
 
 import { useAuth } from '@/lib/auth-context';
-import { Mail, User } from 'lucide-react';
+import { Mail, User, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function ProfilePage() {
   const { user } = useAuth();
+  
+  const [totalKuis, setTotalKuis] = useState(0);
+  const [kuisDimainkan, setKuisDimainkan] = useState(0);
+  const [rataRataSkor, setRataRataSkor] = useState(0);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    async function fetchStats() {
+      if (!user) return;
+      try {
+        const q = query(
+          collection(db, 'quizzes'),
+          where('userId', '==', user.uid)
+        );
+        const snapshot = await getDocs(q);
+        const quizzes = snapshot.docs.map(doc => doc.data());
+        
+        // Total Kuis: Semua kuis (kuis saya + tersimpan)
+        setTotalKuis(quizzes.length);
+        
+        // Kuis Dimainkan: Hanya kuis di "Kuis Saya" (!savedForLater)
+        const kuisSaya = quizzes.filter(q => !q.savedForLater);
+        setKuisDimainkan(kuisSaya.length);
+        
+        // Rata-rata Skor: Dari kuis di "Kuis Saya" yang punya highestScore
+        let totalPercentage = 0;
+        let countScored = 0;
+        
+        kuisSaya.forEach(quiz => {
+          if (quiz.highestScore !== undefined && quiz.questions && quiz.questions.length > 0) {
+            const percentage = (quiz.highestScore / quiz.questions.length) * 100;
+            totalPercentage += percentage;
+            countScored++;
+          }
+        });
+        
+        if (countScored > 0) {
+          setRataRataSkor(Math.round(totalPercentage / countScored));
+        } else {
+          setRataRataSkor(0);
+        }
+      } catch (error) {
+        console.error("Gagal mengambil statistik:", error);
+      } finally {
+        setLoadingStats(false);
+      }
+    }
+    
+    fetchStats();
+  }, [user]);
 
   if (!user) return null;
 
@@ -52,21 +105,27 @@ export default function ProfilePage() {
           <div className="absolute top-4 right-4 bg-white p-2 rounded-full neo-border">
             <span className="w-3 h-3 bg-neo-pink rounded-full block"></span>
           </div>
-          <div className="text-5xl font-black mb-3 mt-4">12</div>
+          <div className="text-5xl font-black mb-3 mt-4 h-[60px] flex items-center justify-center">
+            {loadingStats ? <Loader2 className="animate-spin text-black" size={40} /> : totalKuis}
+          </div>
           <p className="font-extrabold uppercase text-sm bg-white/50 py-1 rounded-full border-2 border-black inline-block px-4">Kuis Dibuat</p>
         </div>
         <div className="neo-card bg-neo-green text-center relative overflow-hidden hover:-translate-y-2 transition-transform cursor-default">
           <div className="absolute top-4 right-4 bg-white p-2 rounded-full neo-border">
             <span className="w-3 h-3 bg-neo-purple rounded-full block"></span>
           </div>
-          <div className="text-5xl font-black mb-3 mt-4">45</div>
+          <div className="text-5xl font-black mb-3 mt-4 h-[60px] flex items-center justify-center">
+            {loadingStats ? <Loader2 className="animate-spin text-black" size={40} /> : kuisDimainkan}
+          </div>
           <p className="font-extrabold uppercase text-sm bg-white/50 py-1 rounded-full border-2 border-black inline-block px-4">Kuis Dimainkan</p>
         </div>
         <div className="neo-card bg-neo-pink text-center relative overflow-hidden hover:-translate-y-2 transition-transform cursor-default">
           <div className="absolute top-4 right-4 bg-white p-2 rounded-full neo-border">
             <span className="w-3 h-3 bg-neo-orange rounded-full block"></span>
           </div>
-          <div className="text-5xl font-black mb-3 mt-4">98%</div>
+          <div className="text-5xl font-black mb-3 mt-4 h-[60px] flex items-center justify-center">
+            {loadingStats ? <Loader2 className="animate-spin text-black" size={40} /> : `${rataRataSkor}%`}
+          </div>
           <p className="font-extrabold uppercase text-sm bg-white/50 py-1 rounded-full border-2 border-black inline-block px-4">Rata-rata Skor</p>
         </div>
       </div>

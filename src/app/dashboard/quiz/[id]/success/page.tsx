@@ -7,6 +7,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import { Bookmark, Play, CheckCircle2, Loader2 } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 export default function QuizSuccessPage() {
   const params = useParams();
@@ -71,7 +72,12 @@ export default function QuizSuccessPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto mt-12 animate-in fade-in zoom-in duration-500">
+    <motion.div 
+      initial={{ scale: 0.9, opacity: 0, y: 20 }}
+      animate={{ scale: 1, opacity: 1, y: 0 }}
+      transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+      className="max-w-3xl mx-auto mt-12"
+    >
       <div className="bg-white border-4 border-black rounded-3xl p-8 md:p-12 shadow-[8px_8px_0px_#000] text-center relative overflow-hidden">
         
         {/* Dekorasi Background */}
@@ -79,26 +85,51 @@ export default function QuizSuccessPage() {
         <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-neo-pink rounded-full opacity-30 border-4 border-black"></div>
 
         <div className="relative z-10 flex flex-col items-center">
-          <div className="bg-neo-green p-4 rounded-full border-4 border-black shadow-[4px_4px_0px_#000] mb-6 rotate-12">
+          <motion.div 
+            initial={{ scale: 0, rotate: -45 }}
+            animate={{ scale: 1, rotate: 12 }}
+            transition={{ delay: 0.2, type: 'spring', stiffness: 200, damping: 15 }}
+            className="bg-neo-green p-4 rounded-full border-4 border-black shadow-[4px_4px_0px_#000] mb-6"
+          >
             <CheckCircle2 size={64} className="text-white" />
-          </div>
+          </motion.div>
           
-          <h1 className="text-4xl md:text-5xl font-black mb-4 uppercase tracking-tighter">
+          <motion.h1 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="text-4xl md:text-5xl font-black mb-4 uppercase tracking-tighter"
+          >
             Kuis Berhasil Dibuat! 🎉
-          </h1>
+          </motion.h1>
           
-          <div className="bg-gray-100 border-4 border-black rounded-2xl p-6 w-full mb-8 shadow-[4px_4px_0px_#000]">
+          <motion.div 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="bg-gray-100 border-4 border-black rounded-2xl p-6 w-full mb-8 shadow-[4px_4px_0px_#000]"
+          >
             <p className="font-bold text-gray-500 mb-2 uppercase text-sm">Topik Kuis</p>
             <h2 className="text-2xl md:text-3xl font-black leading-tight text-neo-purple">
               {topic}
             </h2>
-          </div>
+          </motion.div>
 
-          <p className="font-bold text-xl text-gray-700 mb-8">
+          <motion.p 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.5 }}
+            className="font-bold text-xl text-gray-700 mb-8"
+          >
             Kamu mau ngerjain kuisnya sekarang atau disimpen dulu buat belajar nanti?
-          </p>
+          </motion.p>
 
-          <div className="flex flex-col sm:flex-row gap-4 w-full">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6 }}
+            className="flex flex-col sm:flex-row gap-4 w-full"
+          >
             <button 
               onClick={handlePlayNow}
               className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all uppercase"
@@ -119,9 +150,9 @@ export default function QuizSuccessPage() {
               )}
               Simpan untuk Nanti
             </button>
-          </div>
+          </motion.div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

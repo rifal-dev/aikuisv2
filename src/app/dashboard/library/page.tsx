@@ -5,7 +5,7 @@ import { BookOpen, Search, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { db } from '@/lib/firebase';
-import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocsFromServer } from 'firebase/firestore';
 import QuizCard from '@/components/QuizCard';
 
 export default function LibraryPage() {
@@ -22,7 +22,7 @@ export default function LibraryPage() {
           collection(db, 'quizzes'),
           where('userId', '==', user.uid)
         );
-        const snapshot = await getDocs(q);
+        const snapshot = await getDocsFromServer(q);
         const fetched = snapshot.docs
           .map(doc => ({ id: doc.id, ...doc.data() }))
           .filter((quiz: any) => !quiz.savedForLater);
