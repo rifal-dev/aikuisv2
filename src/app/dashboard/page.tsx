@@ -354,7 +354,7 @@ export default function DashboardPage() {
                   animate={{ scale: 1, opacity: 1, y: 0 }}
                   exit={{ scale: 0.9, opacity: 0, y: 20 }}
                   transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                  className="bg-white neo-border neo-shadow p-8 rounded-2xl max-w-md w-full relative"
+                  className="bg-white neo-border neo-shadow p-6 md:p-8 rounded-2xl max-w-md w-full relative max-h-[90vh] overflow-y-auto"
                 >
                   <button 
                     onClick={() => setShowSettings(false)}

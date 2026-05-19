@@ -40,16 +40,16 @@ function OptionCard({
       onClick={onClick}
       disabled={disabled}
       className={[
-        'relative px-4 py-3 rounded-xl border-3 font-black text-sm transition-all',
-        'hover:-translate-y-0.5 active:translate-y-0 select-none',
+        'relative px-2 py-3 rounded-xl border-3 transition-all',
+        'hover:-translate-y-1 active:translate-y-0 select-none flex flex-col items-center justify-center text-center',
         selected
-          ? `${activeColor} border-black shadow-[3px_3px_0px_#000] scale-[1.02]`
-          : `${color} border-black/30 hover:border-black shadow-[2px_2px_0px_rgba(0,0,0,0.1)] hover:shadow-[3px_3px_0px_rgba(0,0,0,0.15)]`,
+          ? `${activeColor} border-black shadow-[4px_4px_0px_#000] scale-[1.02]`
+          : `${color} border-black hover:border-black shadow-[2px_2px_0px_#000] hover:shadow-[4px_4px_0px_#000] hover:bg-gray-50`,
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
       ].join(' ')}
     >
-      <span className="block text-base leading-tight">{value}</span>
-      <span className={`block text-[10px] uppercase tracking-wider mt-0.5 ${selected ? 'text-black/70' : 'text-gray-400'}`}>
+      <span className="block text-xl font-black leading-none mb-1 text-black">{value}</span>
+      <span className={`block text-[10px] font-extrabold uppercase tracking-widest ${selected ? 'text-black/80' : 'text-gray-500'}`}>
         {label}
       </span>
     </button>
@@ -83,14 +83,14 @@ function CustomInput({
     <div
       onClick={!isActive && !disabled ? onActivate : undefined}
       className={[
-        'flex items-center gap-2 rounded-xl border-3 px-4 py-2.5 transition-all',
+        'flex items-center gap-2 rounded-xl border-3 px-4 py-3 transition-all mt-3',
         isActive
-          ? 'border-black bg-neo-blue/10 shadow-[3px_3px_0px_#000]'
-          : 'border-dashed border-black/30 hover:border-black/50 cursor-pointer',
+          ? 'border-black bg-white shadow-[4px_4px_0px_#000]'
+          : 'border-black border-dashed bg-gray-50 hover:bg-gray-100 cursor-pointer shadow-[2px_2px_0px_#000]',
         disabled ? 'opacity-50 cursor-not-allowed' : '',
       ].join(' ')}
     >
-      <span className="text-xs font-bold text-gray-500 whitespace-nowrap">✏️ Custom:</span>
+      <span className="text-sm font-extrabold text-gray-700 whitespace-nowrap">✏️ Custom:</span>
       <input
         type="number"
         value={isActive ? value : ''}
@@ -103,9 +103,9 @@ function CustomInput({
         min={min}
         max={max}
         disabled={disabled}
-        className="w-full bg-transparent font-black text-sm outline-none placeholder:text-gray-300 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="w-full bg-transparent font-black text-base text-black outline-none placeholder:text-gray-400 placeholder:font-bold [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
       />
-      {suffix && <span className="text-xs font-bold text-gray-400 whitespace-nowrap">{suffix}</span>}
+      {suffix && <span className="text-sm font-black text-gray-400 whitespace-nowrap uppercase tracking-widest">{suffix}</span>}
     </div>
   );
 }
@@ -122,10 +122,10 @@ function SettingSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 ml-1">
+    <div className="space-y-4">
+      <div className="flex items-center gap-2 mb-2 border-b-2 border-black/10 pb-2">
         {icon}
-        <label className="font-extrabold text-lg">{title}</label>
+        <label className="font-black text-xl text-black uppercase tracking-tight">{title}</label>
       </div>
       {children}
     </div>
@@ -148,9 +148,9 @@ const DIFFICULTY_PRESETS = [
 
 const TIME_PRESETS = [
   { value: 0, label: 'Bebas' },
-  { value: 10, label: '10 Menit' },
-  { value: 20, label: '20 Menit' },
-  { value: 30, label: '30 Menit' },
+  { value: 10, label: 'Menit' },
+  { value: 20, label: 'Menit' },
+  { value: 30, label: 'Menit' },
 ];
 
 export default function QuizSettings({
@@ -245,7 +245,7 @@ export default function QuizSettings({
                 setTimeLimit(p.value);
               }}
               disabled={disabled}
-              activeColor={p.value === 0 ? 'bg-gray-200' : 'bg-neo-purple/20'}
+              activeColor={p.value === 0 ? 'bg-gray-200' : 'bg-neo-purple'}
             />
           ))}
         </div>
