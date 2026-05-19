@@ -6,8 +6,9 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
-import { Bookmark, Play, CheckCircle2, Loader2 } from 'lucide-react';
+import { Bookmark, Play, CheckCircle2, Loader2, Download } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { generateQuizPDF } from '@/lib/pdf-generator';
 
 export default function QuizSuccessPage() {
   const params = useParams();
@@ -19,6 +20,7 @@ export default function QuizSuccessPage() {
   const [topic, setTopic] = useState('');
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
     const fetchQuiz = async () => {
@@ -66,6 +68,26 @@ export default function QuizSuccessPage() {
       console.error('Gagal menyimpan kuis:', error);
       showError('Gagal menyimpan kuis. Coba lagi!');
       setIsSaving(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!id) return;
+    try {
+      setIsDownloading(true);
+      const docRef = doc(db, 'quizzes', id);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        generateQuizPDF(docSnap.data() as any);
+        showSuccess('PDF berhasil diunduh!');
+      } else {
+        showError('Data kuis tidak ditemukan.');
+      }
+    } catch (error) {
+      console.error('Error downloading PDF:', error);
+      showError('Gagal mengunduh PDF.');
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -135,27 +157,42 @@ export default function QuizSuccessPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.6 }}
-            className="flex flex-col sm:flex-row gap-4 w-full"
+            className="flex flex-col gap-4 w-full"
           >
+            <div className="flex flex-col sm:flex-row gap-4 w-full">
+              <button 
+                onClick={handlePlayNow}
+                className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all uppercase"
+              >
+                <Play size={24} fill="currentColor" />
+                Kerjakan Sekarang
+              </button>
+              
+              <button 
+                onClick={handleSaveForLater}
+                disabled={isSaving}
+                className="flex-1 bg-white hover:bg-gray-50 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isSaving ? (
+                  <Loader2 className="animate-spin" size={24} />
+                ) : (
+                  <Bookmark size={24} />
+                )}
+                Simpan untuk Nanti
+              </button>
+            </div>
+
             <button 
-              onClick={handlePlayNow}
-              className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all uppercase"
+              onClick={handleDownload}
+              disabled={isDownloading}
+              className="w-full bg-neo-blue hover:bg-blue-400 text-white border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed uppercase"
             >
-              <Play size={24} fill="currentColor" />
-              Kerjakan Sekarang
-            </button>
-            
-            <button 
-              onClick={handleSaveForLater}
-              disabled={isSaving}
-              className="flex-1 bg-white hover:bg-gray-50 border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-            >
-              {isSaving ? (
+              {isDownloading ? (
                 <Loader2 className="animate-spin" size={24} />
               ) : (
-                <Bookmark size={24} />
+                <Download size={24} />
               )}
-              Simpan untuk Nanti
+              Unduh Kuis (PDF)
             </button>
           </motion.div>
         </div>

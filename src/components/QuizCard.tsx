@@ -1,7 +1,11 @@
 'use client';
 
-import { Play, FileText, MessageSquare } from 'lucide-react';
+import { Play, FileText, MessageSquare, Download, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { generateQuizPDF } from '@/lib/pdf-generator';
 
 interface QuizCardProps {
   id: string;
@@ -15,6 +19,26 @@ interface QuizCardProps {
 }
 
 export default function QuizCard({ id, topic, questionCount, difficulty, method = 'prompt', highestScore, playCount }: QuizCardProps) {
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const handleDownload = async () => {
+    try {
+      setIsDownloading(true);
+      const docRef = doc(db, 'quizzes', id);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        generateQuizPDF(docSnap.data() as any);
+      } else {
+        alert('Data kuis tidak ditemukan.');
+      }
+    } catch (error) {
+      console.error('Error downloading PDF:', error);
+      alert('Gagal mengunduh PDF.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   // Tentukan warna berdasarkan tingkat kesulitan (sesuai Quiz Settings)
   let diffColor = 'bg-neo-yellow'; // default sedang
   if (difficulty === 'mudah') diffColor = 'bg-neo-green';
@@ -82,6 +106,14 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
               </>
             )}
           </Link>
+          <button
+            onClick={handleDownload}
+            disabled={isDownloading}
+            className="bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
+            title="Unduh Kuis PDF"
+          >
+            {isDownloading ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
+          </button>
         </div>
       </div>
     </div>
