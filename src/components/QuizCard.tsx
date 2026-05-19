@@ -15,10 +15,10 @@ interface QuizCardProps {
 }
 
 export default function QuizCard({ id, topic, questionCount, difficulty, method = 'prompt', highestScore, playCount }: QuizCardProps) {
-  // Tentukan warna berdasarkan tingkat kesulitan
-  let diffColor = 'bg-neo-pink';
-  if (difficulty === 'sedang') diffColor = 'bg-neo-yellow';
-  if (difficulty === 'sulit') diffColor = 'bg-neo-orange';
+  // Tentukan warna berdasarkan tingkat kesulitan (sesuai Quiz Settings)
+  let diffColor = 'bg-neo-yellow'; // default sedang
+  if (difficulty === 'mudah') diffColor = 'bg-neo-green';
+  if (difficulty === 'sulit') diffColor = 'bg-neo-pink';
 
   // Tentukan warna ikon berdasarkan metode
   const iconColor = method === 'document' ? 'bg-neo-purple' : 'bg-neo-blue';
