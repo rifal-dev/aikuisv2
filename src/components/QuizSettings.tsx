@@ -20,6 +20,41 @@ interface QuizSettingsProps {
 function OptionCard({
   label,
   value,
+  onClick,
+  disabled,
+  color = 'bg-white',
+}: {
+  label: string;
+  value: string | number;
+  onClick: () => void;
+  disabled?: boolean;
+  color?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={[
+        'relative px-2 py-3 rounded-xl border-3 transition-all',
+        'hover:-translate-y-1 active:translate-y-0 select-none flex flex-col items-center justify-center text-center',
+        `${color} border-black hover:border-black shadow-[2px_2px_0px_#000] hover:shadow-[4px_4px_0px_#000] hover:bg-gray-50`,
+        disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer',
+      ].join(' ')}
+    >
+      <span className="block text-xl font-black leading-none mb-1 text-black">{value}</span>
+      <span className="block text-[10px] font-extrabold uppercase tracking-widest text-gray-500">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+// ─── Option Card With Selected State ────────────────────────────────────────────
+
+function OptionCardSelectable({
+  label,
+  value,
   selected,
   onClick,
   disabled,
@@ -59,25 +94,23 @@ function OptionCard({
 // ─── Custom Number Input ────────────────────────────────────────────────────────
 
 function CustomInput({
-  isActive,
   value,
-  onActivate,
   onChange,
   disabled,
   placeholder,
   min,
   max,
   suffix,
+  labelPrefix = "✏️ Custom:",
 }: {
-  isActive: boolean;
   value: number;
-  onActivate: () => void;
   onChange: (v: number) => void;
   disabled?: boolean;
   placeholder: string;
   min: number;
   max: number;
   suffix?: string;
+  labelPrefix?: string;
 }) {
   const [localVal, setLocalVal] = useState(value.toString());
 
@@ -106,22 +139,18 @@ function CustomInput({
 
   return (
     <div
-      onClick={!isActive && !disabled ? onActivate : undefined}
       className={[
         'flex items-center gap-2 rounded-xl border-3 px-4 py-3 transition-all mt-3',
-        isActive
-          ? 'border-black bg-white shadow-[4px_4px_0px_#000]'
-          : 'border-black border-dashed bg-gray-50 hover:bg-gray-100 cursor-pointer shadow-[2px_2px_0px_#000]',
+        'border-black bg-white shadow-[4px_4px_0px_#000]',
         disabled ? 'opacity-50 cursor-not-allowed' : '',
       ].join(' ')}
     >
-      <span className="text-sm font-extrabold text-gray-700 whitespace-nowrap">✏️ Custom:</span>
+      <span className="text-sm font-extrabold text-gray-700 whitespace-nowrap">{labelPrefix}</span>
       <input
         type="number"
-        value={isActive ? localVal : ''}
+        value={localVal}
         onChange={handleChange}
         onBlur={handleBlur}
-        onFocus={onActivate}
         placeholder={placeholder}
         min={min}
         max={max}
@@ -185,12 +214,6 @@ export default function QuizSettings({
   setTimeLimit,
   disabled,
 }: QuizSettingsProps) {
-  const [isCustomQuestion, setIsCustomQuestion] = useState(
-    !QUESTION_PRESETS.some((p) => p.value === questionCount)
-  );
-  const [isCustomTime, setIsCustomTime] = useState(
-    !TIME_PRESETS.some((p) => p.value === timeLimit)
-  );
 
   return (
     <div className="space-y-6">
@@ -205,9 +228,7 @@ export default function QuizSettings({
               key={p.value}
               value={p.value}
               label={p.label}
-              selected={!isCustomQuestion && questionCount === p.value}
               onClick={() => {
-                setIsCustomQuestion(false);
                 setQuestionCount(p.value);
               }}
               disabled={disabled}
@@ -215,11 +236,8 @@ export default function QuizSettings({
           ))}
         </div>
         <CustomInput
-          isActive={isCustomQuestion}
           value={questionCount}
-          onActivate={() => setIsCustomQuestion(true)}
           onChange={(v) => {
-            setIsCustomQuestion(true);
             setQuestionCount(v);
           }}
           disabled={disabled}
@@ -227,6 +245,7 @@ export default function QuizSettings({
           min={1}
           max={50}
           suffix="soal"
+          labelPrefix="✏️ Jumlah:"
         />
       </SettingSection>
 
@@ -237,7 +256,7 @@ export default function QuizSettings({
       >
         <div className="grid grid-cols-3 gap-2">
           {DIFFICULTY_PRESETS.map((p) => (
-            <OptionCard
+            <OptionCardSelectable
               key={p.value}
               value={p.value.charAt(0).toUpperCase() + p.value.slice(1)}
               label={p.label}
@@ -262,32 +281,24 @@ export default function QuizSettings({
               key={p.value}
               value={p.value === 0 ? '∞' : `${p.value}`}
               label={p.label}
-              selected={!isCustomTime && timeLimit === p.value}
               onClick={() => {
-                setIsCustomTime(false);
                 setTimeLimit(p.value);
               }}
               disabled={disabled}
-              activeColor={p.value === 0 ? 'bg-gray-200' : 'bg-neo-purple'}
             />
           ))}
         </div>
         <CustomInput
-          isActive={isCustomTime}
           value={timeLimit}
-          onActivate={() => {
-            setIsCustomTime(true);
-            if (timeLimit === 0) setTimeLimit(15);
-          }}
           onChange={(v) => {
-            setIsCustomTime(true);
             setTimeLimit(v);
           }}
           disabled={disabled}
           placeholder="Masukkan waktu..."
-          min={1}
+          min={0}
           max={180}
           suffix="menit"
+          labelPrefix="✏️ Waktu:"
         />
       </SettingSection>
     </div>

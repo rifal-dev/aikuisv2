@@ -199,8 +199,33 @@ export default function DashboardPage() {
       router.push(`/dashboard/quiz/${docRef.id}/success`);
       
     } catch (error: any) {
-      console.error(error);
-      showError(error.message);
+      console.error("Error generating quiz:", error);
+      let errorMessage = error.message || "Terjadi kesalahan tidak terduga.";
+      
+      // Jika error berupa string JSON dari API (seperti Gemini 503 error)
+      if (typeof errorMessage === 'string' && (errorMessage.startsWith('{') || errorMessage.includes('high demand') || errorMessage.includes('503'))) {
+        try {
+          const parsed = JSON.parse(errorMessage);
+          if (parsed.error?.code === 503 || parsed.error?.status === 'UNAVAILABLE') {
+            errorMessage = "Waduh, server AI sedang sibuk banget nih (Overloaded). Tunggu sebentar lalu coba lagi ya! 🚀";
+          } else if (parsed.error?.message) {
+            errorMessage = "Gagal memproses: " + parsed.error.message;
+          } else {
+            errorMessage = "Gagal memproses kuis dari AI. Coba lagi nanti.";
+          }
+        } catch (e) {
+          // Bukan JSON, tapi mengandung kata kunci sibuk
+          if (errorMessage.includes("503") || errorMessage.includes("high demand") || errorMessage.includes("UNAVAILABLE")) {
+            errorMessage = "Server AI sedang penuh. Silakan coba lagi sebentar ya! 🚀";
+          } else {
+            errorMessage = "Terjadi kesalahan saat menghubungi AI. Coba ulangi lagi.";
+          }
+        }
+      } else if (typeof errorMessage === 'object') {
+        errorMessage = "Terjadi kesalahan sistem AI. Silakan coba lagi.";
+      }
+      
+      showError(errorMessage);
       setLoading(false);
     }
   };
@@ -348,38 +373,43 @@ export default function DashboardPage() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
                 className="absolute inset-0 bg-white/95 backdrop-blur-sm z-20 rounded-3xl flex items-center justify-center p-6"
+                onClick={() => setShowSettings(false)}
               >
                 <motion.div 
                   initial={{ scale: 0.9, opacity: 0, y: 20 }}
                   animate={{ scale: 1, opacity: 1, y: 0 }}
                   exit={{ scale: 0.9, opacity: 0, y: 20 }}
                   transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                  className="bg-white neo-border neo-shadow p-6 md:p-8 rounded-2xl max-w-md w-full relative max-h-[90vh] overflow-y-auto"
+                  className="bg-white neo-border neo-shadow rounded-2xl max-w-md w-full relative max-h-[90vh] flex flex-col overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <button 
-                    onClick={() => setShowSettings(false)}
-                    className="absolute top-4 right-4 p-2 hover:bg-gray-200 rounded-lg transition-colors"
-                  >
-                    <X size={24} />
-                  </button>
+                  <div className="p-6 md:p-8 pb-4 border-b-2 border-black/10 bg-white z-10 flex-shrink-0 relative">
+                    <button 
+                      onClick={() => setShowSettings(false)}
+                      className="absolute top-4 right-4 p-2 hover:bg-gray-200 rounded-lg transition-colors"
+                    >
+                      <X size={24} />
+                    </button>
+                    <h3 className="text-2xl font-black">Pengaturan Kuis ⚙️</h3>
+                  </div>
                   
-                  <h3 className="text-2xl font-black mb-6">Pengaturan Kuis ⚙️</h3>
-                  
-                  <QuizSettings
-                    questionCount={questionCount}
-                    setQuestionCount={setQuestionCount}
-                    difficulty={difficulty}
-                    setDifficulty={setDifficulty}
-                    timeLimit={timeLimit}
-                    setTimeLimit={setTimeLimit}
-                  />
+                  <div className="p-6 md:p-8 pt-4 overflow-y-auto flex-1">
+                    <QuizSettings
+                      questionCount={questionCount}
+                      setQuestionCount={setQuestionCount}
+                      difficulty={difficulty}
+                      setDifficulty={setDifficulty}
+                      timeLimit={timeLimit}
+                      setTimeLimit={setTimeLimit}
+                    />
 
-                  <button 
-                    onClick={handleSaveSettings}
-                    className="neo-button w-full bg-neo-yellow mt-6"
-                  >
-                    Simpan Pengaturan
-                  </button>
+                    <button 
+                      onClick={handleSaveSettings}
+                      className="neo-button w-full bg-neo-yellow mt-6"
+                    >
+                      Simpan Pengaturan
+                    </button>
+                  </div>
                 </motion.div>
               </motion.div>
             )}
