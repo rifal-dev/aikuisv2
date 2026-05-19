@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { doc, getDoc, updateDoc, serverTimestamp, increment } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
-import { BrainCircuit, CheckCircle2, Loader2, XCircle, ChevronLeft, ChevronRight, LayoutGrid, Send } from 'lucide-react';
+import { BrainCircuit, CheckCircle2, Loader2, XCircle, ChevronLeft, ChevronRight, LayoutGrid, Send, Timer, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface Question {
@@ -22,6 +22,7 @@ interface QuizData {
   questions: Question[];
   highestScore?: number;
   playCount?: number;
+  timeLimit?: number; // in minutes, 0 or undefined = no limit
 }
 
 export default function QuizExecutionPage() {
@@ -48,6 +49,10 @@ export default function QuizExecutionPage() {
   });
   const [isFinished, setIsFinished] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState<number | null>(null); // seconds
+  const [timedOut, setTimedOut] = useState(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const hasAutoSubmitted = useRef(false);
 
   // Persist answers to sessionStorage whenever they change
   useEffect(() => {
@@ -58,6 +63,55 @@ export default function QuizExecutionPage() {
   useEffect(() => {
     sessionStorage.setItem(STORAGE_IDX_KEY, String(currentQuestionIndex));
   }, [currentQuestionIndex, STORAGE_IDX_KEY]);
+
+  // ── Timer Logic ──────────────────────────────────────────────────────────────
+  const STORAGE_TIMER_KEY = `quiz_timer_${id}`;
+
+  // Initialize timer once quiz is loaded
+  useEffect(() => {
+    if (!quiz || isFinished) return;
+    const limit = quiz.timeLimit;
+    if (!limit || limit <= 0) {
+      setTimeRemaining(null);
+      return;
+    }
+
+    // Restore from sessionStorage if available
+    const saved = sessionStorage.getItem(STORAGE_TIMER_KEY);
+    if (saved) {
+      const remaining = parseInt(saved, 10);
+      setTimeRemaining(remaining > 0 ? remaining : 0);
+    } else {
+      setTimeRemaining(limit * 60);
+    }
+  }, [quiz, isFinished, STORAGE_TIMER_KEY]);
+
+  // Countdown interval
+  useEffect(() => {
+    if (timeRemaining === null || timeRemaining <= 0 || isFinished) return;
+
+    timerRef.current = setInterval(() => {
+      setTimeRemaining((prev) => {
+        if (prev === null) return null;
+        const next = prev - 1;
+        sessionStorage.setItem(STORAGE_TIMER_KEY, String(next));
+        return next;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [timeRemaining !== null && timeRemaining > 0 && !isFinished, STORAGE_TIMER_KEY]);
+
+  // Auto-submit when time runs out
+  useEffect(() => {
+    if (timeRemaining === 0 && !isFinished && !hasAutoSubmitted.current) {
+      hasAutoSubmitted.current = true;
+      setTimedOut(true);
+      handleSubmitRef.current();
+    }
+  }, [timeRemaining, isFinished]);
 
   useEffect(() => {
     const fetchQuiz = async () => {
@@ -101,7 +155,8 @@ export default function QuizExecutionPage() {
     setSelectedAnswers(prev => ({ ...prev, [currentQuestionIndex]: option }));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = useCallback(async () => {
+    if (timerRef.current) clearInterval(timerRef.current);
     setIsSaving(true);
     let score = 0;
     quiz.questions.forEach((q, idx) => {
@@ -118,13 +173,30 @@ export default function QuizExecutionPage() {
       });
       sessionStorage.removeItem(STORAGE_KEY);
       sessionStorage.removeItem(STORAGE_IDX_KEY);
+      sessionStorage.removeItem(`quiz_timer_${id}`);
     } catch (e) {
       console.error('Failed to save score:', e);
     } finally {
       setIsSaving(false);
       setIsFinished(true);
     }
+  }, [quiz, selectedAnswers, id, STORAGE_KEY, STORAGE_IDX_KEY]);
+
+  // Ref to latest handleSubmit for use in timer effect
+  const handleSubmitRef = useRef(handleSubmit);
+  useEffect(() => {
+    handleSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
+
+  // ── Timer Display Helper ──────────────────────────────────────────────────────
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
+
+  const timerUrgent = timeRemaining !== null && timeRemaining <= 60;
+  const timerWarning = timeRemaining !== null && timeRemaining <= 180 && !timerUrgent;
 
   // ---- Results Screen ----
   if (isFinished) {
@@ -314,6 +386,38 @@ export default function QuizExecutionPage() {
             })}
           </div>
         </div>
+
+        {/* Timer Display */}
+        {timeRemaining !== null && (
+          <div className={`p-3 border-t-4 border-black transition-colors ${
+            timerUrgent ? 'bg-red-100 animate-pulse' : timerWarning ? 'bg-amber-50' : 'bg-neo-purple/10'
+          }`}>
+            <div className="flex items-center gap-2 mb-1">
+              {timerUrgent ? (
+                <AlertTriangle size={14} className="text-red-600" strokeWidth={3} />
+              ) : (
+                <Timer size={14} className="text-neo-purple" strokeWidth={3} />
+              )}
+              <span className="font-bold text-xs uppercase tracking-widest text-gray-500">Sisa Waktu</span>
+            </div>
+            <div className={`font-black text-2xl tracking-wider tabular-nums ${
+              timerUrgent ? 'text-red-600' : timerWarning ? 'text-amber-600' : 'text-neo-purple'
+            }`}>
+              {formatTime(timeRemaining)}
+            </div>
+            {/* Mini progress bar for time */}
+            {quiz.timeLimit && quiz.timeLimit > 0 && (
+              <div className="h-1.5 w-full bg-white border border-black/10 rounded-full overflow-hidden mt-2">
+                <div
+                  className={`h-full transition-all duration-1000 rounded-full ${
+                    timerUrgent ? 'bg-red-500' : timerWarning ? 'bg-amber-400' : 'bg-neo-purple'
+                  }`}
+                  style={{ width: `${(timeRemaining / (quiz.timeLimit * 60)) * 100}%` }}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="p-3 border-t-4 border-black bg-gray-50">
           <div className="font-bold text-sm mb-2">Terjawab: {answeredCount} / {totalQuestions}</div>

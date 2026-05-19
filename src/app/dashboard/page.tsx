@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Paperclip, Settings, Sparkles, Send, Loader2, X, ChevronUp, Bot } from 'lucide-react';
+import { Paperclip, Settings, Sparkles, Send, Loader2, X, ChevronUp, Bot, Timer } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -9,6 +9,7 @@ import { useToast } from '@/lib/toast-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import QuizCard from '@/components/QuizCard';
+import QuizSettings from '@/components/QuizSettings';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const AI_MODELS = [
@@ -22,6 +23,7 @@ export default function DashboardPage() {
   // Settings State
   const [questionCount, setQuestionCount] = useState(10);
   const [difficulty, setDifficulty] = useState('sedang');
+  const [timeLimit, setTimeLimit] = useState(0); // 0 = tanpa batas
   const [selectedModel, setSelectedModel] = useState(AI_MODELS[0].id);
   
   // UI State
@@ -41,9 +43,11 @@ export default function DashboardPage() {
   useEffect(() => {
     const savedCount = localStorage.getItem('quiz_questionCount');
     const savedDiff = localStorage.getItem('quiz_difficulty');
+    const savedTime = localStorage.getItem('quiz_timeLimit');
     const savedModel = localStorage.getItem('quiz_aiModel');
     if (savedCount) setQuestionCount(Number(savedCount));
     if (savedDiff) setDifficulty(savedDiff);
+    if (savedTime) setTimeLimit(Number(savedTime));
     if (savedModel && AI_MODELS.find(m => m.id === savedModel)) setSelectedModel(savedModel);
   }, []);
 
@@ -89,11 +93,10 @@ export default function DashboardPage() {
   }, [user]);
 
   // Save Settings to Local Storage
-  const handleSaveSettings = (count: number, diff: string) => {
-    setQuestionCount(count);
-    setDifficulty(diff);
-    localStorage.setItem('quiz_questionCount', count.toString());
-    localStorage.setItem('quiz_difficulty', diff);
+  const handleSaveSettings = () => {
+    localStorage.setItem('quiz_questionCount', questionCount.toString());
+    localStorage.setItem('quiz_difficulty', difficulty);
+    localStorage.setItem('quiz_timeLimit', timeLimit.toString());
     setShowSettings(false);
     showSuccess('Pengaturan disimpan!');
   };
@@ -186,6 +189,7 @@ export default function DashboardPage() {
         userId: user.uid,
         questions: quizResult.questions,
         difficulty,
+        timeLimit,
         method: file ? 'document' : 'prompt',
         savedForLater: false,
         createdAt: serverTimestamp(),
@@ -313,7 +317,7 @@ export default function DashboardPage() {
               {/* Settings Button & Indicator */}
               <div className="flex items-center gap-2 bg-gray-100 p-2 rounded-xl neo-border">
                 <span className="font-bold text-xs px-2 text-gray-500 uppercase tracking-widest hidden sm:block">
-                  {questionCount} Soal • {difficulty}
+                  {questionCount} Soal • {difficulty} {timeLimit > 0 ? `• ${timeLimit}m` : ''}
                 </span>
                 <button 
                   onClick={() => setShowSettings(true)}
@@ -361,41 +365,21 @@ export default function DashboardPage() {
                   
                   <h3 className="text-2xl font-black mb-6">Pengaturan Kuis ⚙️</h3>
                   
-                  <div className="space-y-6">
-                    <div className="space-y-2">
-                      <label className="font-bold">Jumlah Soal</label>
-                      <select 
-                        value={questionCount}
-                        onChange={(e) => setQuestionCount(Number(e.target.value))}
-                        className="neo-input w-full bg-gray-50"
-                      >
-                        <option value={5}>5 Soal (Singkat)</option>
-                        <option value={10}>10 Soal (Ideal)</option>
-                        <option value={15}>15 Soal (Tantangan)</option>
-                        <option value={20}>20 Soal (Ujian)</option>
-                      </select>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <label className="font-bold">Tingkat Kesulitan</label>
-                      <select 
-                        value={difficulty}
-                        onChange={(e) => setDifficulty(e.target.value)}
-                        className="neo-input w-full bg-gray-50"
-                      >
-                        <option value="mudah">Mudah (Dasar)</option>
-                        <option value="sedang">Sedang (Menengah)</option>
-                        <option value="sulit">Sulit (Expert)</option>
-                      </select>
-                    </div>
+                  <QuizSettings
+                    questionCount={questionCount}
+                    setQuestionCount={setQuestionCount}
+                    difficulty={difficulty}
+                    setDifficulty={setDifficulty}
+                    timeLimit={timeLimit}
+                    setTimeLimit={setTimeLimit}
+                  />
 
-                    <button 
-                      onClick={() => handleSaveSettings(questionCount, difficulty)}
-                      className="neo-button w-full bg-neo-yellow mt-4"
-                    >
-                      Simpan Pengaturan
-                    </button>
-                  </div>
+                  <button 
+                    onClick={handleSaveSettings}
+                    className="neo-button w-full bg-neo-yellow mt-6"
+                  >
+                    Simpan Pengaturan
+                  </button>
                 </motion.div>
               </motion.div>
             )}
