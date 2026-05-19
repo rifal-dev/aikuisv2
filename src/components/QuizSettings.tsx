@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Hash, Gauge, Timer } from 'lucide-react';
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
@@ -79,6 +79,31 @@ function CustomInput({
   max: number;
   suffix?: string;
 }) {
+  const [localVal, setLocalVal] = useState(value.toString());
+
+  useEffect(() => {
+    setLocalVal(value.toString());
+  }, [value]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setLocalVal(e.target.value);
+    const parsed = parseInt(e.target.value, 10);
+    if (!isNaN(parsed)) {
+      onChange(parsed);
+    }
+  };
+
+  const handleBlur = () => {
+    let parsed = parseInt(localVal, 10);
+    if (isNaN(parsed) || parsed < min) {
+      parsed = min;
+    } else if (parsed > max) {
+      parsed = max;
+    }
+    setLocalVal(parsed.toString());
+    onChange(parsed);
+  };
+
   return (
     <div
       onClick={!isActive && !disabled ? onActivate : undefined}
@@ -93,11 +118,9 @@ function CustomInput({
       <span className="text-sm font-extrabold text-gray-700 whitespace-nowrap">✏️ Custom:</span>
       <input
         type="number"
-        value={isActive ? value : ''}
-        onChange={(e) => {
-          const v = Math.max(min, Math.min(max, Number(e.target.value)));
-          onChange(v);
-        }}
+        value={isActive ? localVal : ''}
+        onChange={handleChange}
+        onBlur={handleBlur}
         onFocus={onActivate}
         placeholder={placeholder}
         min={min}
