@@ -158,6 +158,9 @@ export default function DashboardPage() {
     try {
       setLoading(true);
 
+      // Ambil Firebase ID Token untuk autentikasi server
+      const idToken = await user.getIdToken();
+
       let res: Response;
 
       if (file) {
@@ -171,13 +174,17 @@ export default function DashboardPage() {
 
         res = await fetch('/api/generate-quiz', {
           method: 'POST',
-          body: formData, // Tanpa Content-Type header, browser otomatis set multipart/form-data
+          headers: { 'Authorization': `Bearer ${idToken}` },
+          body: formData,
         });
       } else {
         // ── Mode Prompt / Topik ──────────────────────────────────────────────
         res = await fetch('/api/generate-quiz', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`,
+          },
           body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty, model: selectedModel }),
         });
       }

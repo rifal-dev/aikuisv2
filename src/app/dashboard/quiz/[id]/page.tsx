@@ -121,7 +121,14 @@ export default function QuizExecutionPage() {
         const docSnap = await getDoc(docRef);
         
         if (docSnap.exists()) {
-          setQuiz(docSnap.data() as QuizData);
+          const data = docSnap.data() as QuizData;
+          // Security: cek kepemilikan kuis
+          if (data.userId !== user.uid) {
+            showError('Kamu tidak punya akses ke kuis ini!');
+            router.push('/dashboard');
+            return;
+          }
+          setQuiz(data);
         } else {
           showError('Kuis tidak ditemukan!');
           router.push('/dashboard');

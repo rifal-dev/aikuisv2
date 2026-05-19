@@ -28,7 +28,14 @@ export default function QuizSuccessPage() {
         const docSnap = await getDoc(docRef);
         
         if (docSnap.exists()) {
-          setTopic(docSnap.data().topic || 'Kuis Baru');
+          const data = docSnap.data();
+          // Security: cek kepemilikan kuis
+          if (data.userId !== user.uid) {
+            showError('Kamu tidak punya akses ke kuis ini!');
+            router.push('/dashboard');
+            return;
+          }
+          setTopic(data.topic || 'Kuis Baru');
         } else {
           showError('Kuis tidak ditemukan!');
           router.push('/dashboard');
