@@ -15,6 +15,7 @@ const config: Config = {
         "neo-green": "#90FF90",  // Mint Green
         "neo-purple": "#CBA6FF", // Light Purple
         "neo-orange": "#FFAF65", // Warm Orange
+        "neo-blue": "#80C4FF",   // Sky Blue
         "neo-bg": "#FFFBF0",     // Warm Off-White / Cream
         "neo-fg": "#1C1C1C",     // Solid Black
       },
