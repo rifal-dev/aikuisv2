@@ -1,6 +1,6 @@
 'use client';
 
-import { Play, Share2, FileText, MessageSquare } from 'lucide-react';
+import { Play, FileText, MessageSquare } from 'lucide-react';
 import Link from 'next/link';
 
 interface QuizCardProps {
@@ -82,16 +82,6 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
               </>
             )}
           </Link>
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(window.location.origin + `/dashboard/quiz/${id}`);
-              alert('Link kuis berhasil disalin!');
-            }}
-            className="bg-white hover:bg-gray-100 border-2 border-black rounded-xl p-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
-            title="Bagikan Kuis"
-          >
-            <Share2 size={20} />
-          </button>
         </div>
       </div>
     </div>
