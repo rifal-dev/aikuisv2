@@ -136,26 +136,8 @@ export default function QuizExecutionPage() {
     fetchQuiz();
   }, [id, user, router, showError]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4">
-        <Loader2 className="animate-spin text-neo-purple" size={48} />
-        <p className="font-bold text-lg">Mempersiapkan Kuis...</p>
-      </div>
-    );
-  }
-
-  if (!quiz) return null;
-
-  const currentQuestion = quiz.questions[currentQuestionIndex];
-  const totalQuestions = quiz.questions.length;
-
-  const handleSelectAnswer = (option: string) => {
-    if (isFinished) return;
-    setSelectedAnswers(prev => ({ ...prev, [currentQuestionIndex]: option }));
-  };
-
   const handleSubmit = useCallback(async () => {
+    if (!quiz) return;
     if (timerRef.current) clearInterval(timerRef.current);
     setIsSaving(true);
     let score = 0;
@@ -187,6 +169,25 @@ export default function QuizExecutionPage() {
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
   }, [handleSubmit]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+        <Loader2 className="animate-spin text-neo-purple" size={48} />
+        <p className="font-bold text-lg">Mempersiapkan Kuis...</p>
+      </div>
+    );
+  }
+
+  if (!quiz) return null;
+
+  const currentQuestion = quiz.questions[currentQuestionIndex];
+  const totalQuestions = quiz.questions.length;
+
+  const handleSelectAnswer = (option: string) => {
+    if (isFinished) return;
+    setSelectedAnswers(prev => ({ ...prev, [currentQuestionIndex]: option }));
+  };
 
   // ── Timer Display Helper ──────────────────────────────────────────────────────
   const formatTime = (seconds: number) => {
