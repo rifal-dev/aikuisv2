@@ -1,10 +1,13 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowRight, BrainCircuit, FileText, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, BrainCircuit, FileText, Sparkles, Trophy, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { useAuth } from '@/lib/auth-context';
 
 export default function Home() {
+  const { user, loading } = useAuth();
+
   return (
     <div className="min-h-screen pb-20">
       {/* Navigation */}
@@ -15,13 +18,26 @@ export default function Home() {
           </div>
           <span className="text-2xl font-black tracking-tighter">AI KUIS.</span>
         </div>
-        <div className="flex gap-4">
-          <Link href="/login" className="neo-button bg-white text-sm py-2 px-4 hidden sm:block">
-            Login
-          </Link>
-          <Link href="/register" className="neo-button bg-neo-purple text-white text-sm py-2 px-4">
-            Mulai Sekarang
-          </Link>
+        <div className="flex gap-4 items-center">
+          {loading ? (
+            <div className="neo-border bg-white px-4 py-2 rounded-xl flex items-center justify-center neo-shadow-sm animate-pulse">
+              <Loader2 className="animate-spin text-neo-fg mr-2" size={16} />
+              <span className="text-xs font-black">Memuat...</span>
+            </div>
+          ) : user ? (
+            <Link href="/dashboard" className="neo-button bg-neo-yellow text-sm py-2 px-4 flex items-center gap-2">
+              Dashboard <ArrowRight size={16} strokeWidth={3} />
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="neo-button bg-white text-sm py-2 px-4 hidden sm:block">
+                Login
+              </Link>
+              <Link href="/register" className="neo-button bg-neo-purple text-white text-sm py-2 px-4">
+                Mulai Sekarang
+              </Link>
+            </>
+          )}
         </div>
       </nav>
 
