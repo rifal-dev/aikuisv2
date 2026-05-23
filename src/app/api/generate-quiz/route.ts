@@ -27,13 +27,14 @@ ATURAN MUTLAK (WAJIB DIPATUHI):
 2. Jika soal membutuhkan teks bacaan (misalnya soal Bahasa Indonesia/Inggris yang menguji literasi/analisis), tuliskan paragraf atau kutipan teksnya langsung di awal field "question", baru diikuti pertanyaannya.
 3. Semua pilihan jawaban harus logis dan tidak terlalu mudah ditebak (pengecoh harus bagus).
 4. Buatlah judul kuis yang sangat spesifik dan mencerminkan isi soal, JANGAN hanya menyalin topik secara mentah.
+5. Jika soal mengandung potongan kode pemrograman, WAJIB gunakan format Markdown Code Block (misal: \`\`\`javascript ... \`\`\`). Gunakan newline (\\n) yang benar agar kode mudah dibaca.
 
 Format output HARUS berupa JSON objek tunggal yang ketat:
 {
   "title": "Judul kuis yang akurat dan spesifik (Maksimal 8 kata)",
   "questions": [
     {
-      "question": "Pertanyaan lengkap. (Jika butuh teks rujukan, masukkan teksnya di sini sebelum pertanyaannya)",
+      "question": "Pertanyaan lengkap. Jika ada kode, tulis seperti ini:\\n\\n\`\`\`javascript\\nconsole.log('hello');\\n\`\`\`\\n\\nApa outputnya?",
       "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
       "correctAnswer": "A. Pilihan 1",
       "explanation": "Penjelasan detail mengapa A benar dan yang lain salah."
@@ -110,7 +111,7 @@ Format output HARUS berupa JSON objek tunggal yang ketat. JANGAN tambahkan teks 
   "title": "Judul kuis spesifik berdasarkan isi dokumen (Maksimal 8 kata)",
   "questions": [
     {
-      "question": "Pertanyaan lengkap. Sertakan kutipan teks jika soal merujuk pada bagian tertentu.",
+      "question": "Pertanyaan lengkap. Jika ada kode, gunakan markdown:\\n\\n\`\`\`javascript\\nlet a = 1;\\n\`\`\`",
       "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
       "correctAnswer": "A. Pilihan 1",
       "explanation": "Penjelasan mengapa ini benar, merujuk pada isi dokumen."
@@ -180,22 +181,100 @@ function sanitizeModel(model: string | undefined): string {
   return 'gemini-2.5-flash'; // fallback
 }
 
-function stripHtml(text: string): string {
-  return text.replace(/<[^>]*>/g, '').trim();
-}
+// We no longer strip HTML because ReactMarkdown handles escaping safely,
+// and stripping HTML destroys legitimate HTML/React code blocks in questions.
 
 function sanitizeQuizData(data: any): any {
   if (!data) return data;
-  if (data.title) data.title = stripHtml(data.title);
+  if (data.title) data.title = data.title.trim();
   if (data.questions && Array.isArray(data.questions)) {
     data.questions = data.questions.map((q: any) => ({
-      question: stripHtml(q.question || ''),
-      options: (q.options || []).map((o: string) => stripHtml(o)),
-      correctAnswer: stripHtml(q.correctAnswer || ''),
-      explanation: stripHtml(q.explanation || ''),
+      question: (q.question || '').trim(),
+      options: (q.options || []).map((o: string) => o.trim()),
+      correctAnswer: (q.correctAnswer || '').trim(),
+      explanation: (q.explanation || '').trim(),
     }));
   }
   return data;
+}
+
+/**
+ * Robust JSON extractor: tries multiple strategies to parse AI response into JSON.
+ * Handles cases where AI wraps JSON in markdown code fences or adds extra text.
+ */
+function extractJsonFromAI(responseText: string): any {
+  // Strategy 1: Try parsing as-is
+  try {
+    return JSON.parse(responseText.trim());
+  } catch { /* continue */ }
+
+  // Strategy 2: Strip leading/trailing markdown code fences
+  const stripped = responseText
+    .replace(/^[\s\S]*?```(?:json)?\s*\n?/i, '')
+    .replace(/\n?\s*```[\s\S]*$/i, '')
+    .trim();
+  try {
+    return JSON.parse(stripped);
+  } catch { /* continue */ }
+
+  // Strategy 3: Find the first { and last } to extract the JSON object
+  const firstBrace = responseText.indexOf('{');
+  const lastBrace = responseText.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const candidate = responseText.slice(firstBrace, lastBrace + 1);
+    try {
+      return JSON.parse(candidate);
+    } catch { /* continue */ }
+  }
+
+  // All strategies failed
+  return null;
+}
+
+/**
+ * Generate quiz with auto-retry. Uses Gemini JSON mode for reliable output.
+ * Retries up to maxRetries times on failure.
+ */
+async function generateQuizWithRetry(
+  model: string,
+  prompt: string,
+  temperature: number,
+  maxRetries = 2
+): Promise<{ data: any; error: string | null }> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const response = await ai.models.generateContent({
+        model: model,
+        contents: prompt,
+        config: {
+          temperature: temperature,
+          responseMimeType: 'application/json',
+        },
+      });
+
+      const responseText = response.text || '{}';
+      const parsed = extractJsonFromAI(responseText);
+
+      if (parsed && parsed.questions && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+        return { data: parsed, error: null };
+      }
+
+      console.warn(`[RETRY] Attempt ${attempt + 1} - Invalid JSON structure, retrying...`);
+    } catch (err: any) {
+      const msg = err?.message || '';
+      // Don't retry on rate limit or quota errors
+      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota')) {
+        throw err;
+      }
+      // Don't retry on auth errors
+      if (msg.includes('401') || msg.includes('403')) {
+        throw err;
+      }
+      console.warn(`[RETRY] Attempt ${attempt + 1} - Error: ${msg.slice(0, 100)}, retrying...`);
+      if (attempt === maxRetries) throw err;
+    }
+  }
+  return { data: null, error: 'AI menghasilkan format yang tidak valid setelah beberapa percobaan.' };
 }
 
 // ─── Route Handler ────────────────────────────────────────────────────────────
@@ -295,24 +374,16 @@ export async function POST(req: NextRequest) {
       }
 
       const prompt = buildPromptFromDocument(docText, file.name, questionCount, difficulty);
+      const result = await generateQuizWithRetry(model, prompt, 0.6);
 
-      const response = await ai.models.generateContent({
-        model: model,
-        contents: prompt,
-        config: { temperature: 0.6 },
-      });
-
-      const responseText = response.text || '{}';
-      const cleanJson = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-
-      try {
-        const quizData = sanitizeQuizData(JSON.parse(cleanJson));
+      if (result.data) {
+        const quizData = sanitizeQuizData(result.data);
         console.log(`[LOG] Quiz generated | user=${userId} | model=${model} | mode=document | questions=${quizData.questions?.length} | duration=${Date.now() - requestStart}ms`);
         return NextResponse.json({ success: true, data: quizData });
-      } catch {
-        console.error(`[ERROR] JSON parse failed | user=${userId} | mode=document`);
+      } else {
+        console.error(`[ERROR] JSON parse failed after retries | user=${userId} | mode=document`);
         return NextResponse.json(
-          { error: 'AI menghasilkan format yang tidak valid. Coba ulangi lagi.' },
+          { error: result.error || 'AI menghasilkan format yang tidak valid. Coba ulangi lagi.' },
           { status: 500 }
         );
       }
@@ -329,24 +400,16 @@ export async function POST(req: NextRequest) {
       }
 
       const prompt = buildPromptFromTopic(topic, questionCount || 10, difficulty || 'sedang');
+      const result = await generateQuizWithRetry(model, prompt, 0.7);
 
-      const response = await ai.models.generateContent({
-        model: model,
-        contents: prompt,
-        config: { temperature: 0.7 },
-      });
-
-      const responseText = response.text || '{}';
-      const cleanJson = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-
-      try {
-        const quizData = sanitizeQuizData(JSON.parse(cleanJson));
+      if (result.data) {
+        const quizData = sanitizeQuizData(result.data);
         console.log(`[LOG] Quiz generated | user=${userId} | model=${model} | mode=prompt | topic="${topic.slice(0, 50)}" | questions=${quizData.questions?.length} | duration=${Date.now() - requestStart}ms`);
         return NextResponse.json({ success: true, data: quizData });
-      } catch {
-        console.error(`[ERROR] JSON parse failed | user=${userId} | mode=prompt`);
+      } else {
+        console.error(`[ERROR] JSON parse failed after retries | user=${userId} | mode=prompt`);
         return NextResponse.json(
-          { error: 'AI menghasilkan format yang tidak valid. Coba ulangi lagi.' },
+          { error: result.error || 'AI menghasilkan format yang tidak valid. Coba ulangi lagi.' },
           { status: 500 }
         );
       }
