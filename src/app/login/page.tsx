@@ -72,7 +72,7 @@ export default function LoginPage() {
         <div className="bg-neo-yellow neo-border p-2 rounded-lg neo-shadow-sm">
           <BrainCircuit size={24} className="text-neo-fg" />
         </div>
-        <span className="text-xl font-black tracking-tighter hidden sm:block">AI KUIS.</span>
+        <span className="text-xl font-black tracking-tighter hidden sm:block">AIKUIS.</span>
       </Link>
 
       <div className="flex flex-col gap-6 max-w-md w-full">

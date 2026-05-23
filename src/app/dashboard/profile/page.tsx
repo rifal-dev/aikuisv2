@@ -139,7 +139,7 @@ export default function ProfilePage() {
               <div className="w-full h-1 bg-black/10 rounded-full my-4"></div>
               
               <div className="inline-block bg-neo-yellow neo-border px-4 py-2 rounded-xl font-black text-sm shadow-[2px_2px_0px_#000] w-full transform -rotate-2 hover:rotate-0 transition-transform">
-                🌟 AI Kuis Scholar
+                🌟 AIKUIS Scholar
               </div>
 
               {/* Tombol Logout */}
@@ -213,7 +213,7 @@ export default function ProfilePage() {
               Zona Bahaya
             </h3>
             <p className="font-bold text-gray-600 mb-6">
-              Akun kamu saat ini tertaut dengan Google Authentication. Semua pengaturan keamanan langsung dikelola oleh Google. Jika kamu ingin menghapus seluruh data dari AI Kuis, gunakan tombol di bawah ini.
+              Akun kamu saat ini tertaut dengan Google Authentication. Semua pengaturan keamanan langsung dikelola oleh Google. Jika kamu ingin menghapus seluruh data dari AIKUIS, gunakan tombol di bawah ini.
             </p>
             
             <button 

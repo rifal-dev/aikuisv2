@@ -56,7 +56,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="bg-neo-yellow neo-border p-2 rounded-xl neo-shadow-sm group-hover:-rotate-6 transition-transform">
               <BrainCircuit size={28} className="text-neo-fg" />
             </div>
-            <span className="text-2xl font-black tracking-tighter uppercase">AI KUIS.</span>
+            <span className="text-2xl font-black tracking-tighter uppercase">AIKUIS.</span>
           </Link>
         </div>
 

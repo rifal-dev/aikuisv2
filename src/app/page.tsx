@@ -29,8 +29,8 @@ import { useState, useEffect } from 'react';
 
 const FAQ_DATA = [
   {
-    question: "AI Kuis itu apa sih?",
-    answer: "AI Kuis adalah platform belajar yang bisa bikin kuis pilihan ganda secara otomatis dari topik apapun yang kamu mau. Tinggal ketik topiknya atau upload materi, nanti AI yang buatin soal-soalnya. Simpel kan?"
+    question: "AIKUIS itu apa sih?",
+    answer: "AIKUIS adalah platform belajar yang bisa bikin kuis pilihan ganda secara otomatis dari topik apapun yang kamu mau. Tinggal ketik topiknya atau upload materi, nanti AI yang buatin soal-soalnya. Simpel kan?"
   },
   {
     question: "Gratis nggak? Ada biaya tersembunyi?",
@@ -50,7 +50,7 @@ const FAQ_DATA = [
   },
   {
     question: "Bisa dipakai di HP?",
-    answer: "Bisa banget. Tampilan AI Kuis sudah responsive, jadi bisa diakses dari HP, tablet, maupun laptop dengan nyaman."
+    answer: "Bisa banget. Tampilan AIKUIS sudah responsive, jadi bisa diakses dari HP, tablet, maupun laptop dengan nyaman."
   }
 ];
 
@@ -112,7 +112,7 @@ export default function Home() {
             <div className="bg-neo-yellow border-2 border-black p-2 rounded-xl shadow-[2px_2px_0px_#000] group-hover:rotate-12 transition-transform">
               <BrainCircuit size={28} className="text-black" />
             </div>
-            <span className="text-2xl font-black tracking-tighter uppercase">AI Kuis.</span>
+            <span className="text-2xl font-black tracking-tighter uppercase">AIKUIS.</span>
           </div>
           <div className="flex gap-4 items-center">
             {loading ? (
@@ -150,7 +150,7 @@ export default function Home() {
             ✨ Bikin Kuis Sekejap Mata
           </div>
           <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black leading-[1.1] tracking-tight uppercase">
-            Belajar jadi lebih seru lewat <span className="text-neo-purple inline-block transform hover:scale-110 transition-transform">AI Kuis</span>.
+            Belajar jadi lebih seru lewat <span className="text-neo-purple inline-block transform hover:scale-110 transition-transform">AIKUIS</span>.
           </h1>
           <p className="text-xl font-bold max-w-lg leading-relaxed text-gray-800">
             Ketik topik atau upload materi kamu, sisanya biar AI yang buatin kuisnya. Nggak perlu ribet, langsung jadi dalam hitungan detik.
@@ -283,7 +283,7 @@ export default function Home() {
             <h2 className="text-4xl md:text-5xl font-black uppercase tracking-tight mb-4 inline-block relative bg-white px-6 py-2 border-4 border-black rounded-2xl shadow-[6px_6px_0px_#000] rotate-1">
               Bocoran Tampilannya Nih 🤫
             </h2>
-            <p className="text-xl font-bold text-gray-800 max-w-2xl mx-auto mt-6">Biar nggak penasaran, ini sekilas tampilan di dalam AI Kuis. Simpel, nggak ribet, dan pastinya bikin fokus belajar.</p>
+            <p className="text-xl font-bold text-gray-800 max-w-2xl mx-auto mt-6">Biar nggak penasaran, ini sekilas tampilan di dalam AIKUIS. Simpel, nggak ribet, dan pastinya bikin fokus belajar.</p>
           </motion.div>
 
           <div className="grid lg:grid-cols-3 gap-8">
@@ -608,7 +608,7 @@ export default function Home() {
       
       {/* Footer */}
       <footer className="bg-black text-white py-8 text-center border-t-4 border-black">
-        <p className="font-bold uppercase tracking-widest text-sm">&copy; 2026 AI Kuis • Bikin Belajar Makin Seru</p>
+        <p className="font-bold uppercase tracking-widest text-sm">&copy; 2026 AIKUIS • Bikin Belajar Makin Seru</p>
       </footer>
     </div>
   );
