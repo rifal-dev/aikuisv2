@@ -3,8 +3,8 @@
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import { auth } from '@/lib/firebase';
-import { signInWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
-import { BrainCircuit, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { BrainCircuit, Eye, EyeOff, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -19,11 +19,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loadingEmail, setLoadingEmail] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
-  const [loadingResend, setLoadingResend] = useState(false);
-  const [showResendPanel, setShowResendPanel] = useState(false);
-  const [resendEmail, setResendEmail] = useState('');
-  const [resendPassword, setResendPassword] = useState('');
-  const [showResendPassword, setShowResendPassword] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,16 +30,6 @@ export default function LoginPage() {
     try {
       setLoadingEmail(true);
       const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
-      
-      if (!userCredential.user.emailVerified) {
-        await auth.signOut();
-        showToastError('Email kamu belum diverifikasi! Gunakan tombol "Kirim Ulang Verifikasi" di bawah.');
-        // Auto-fill resend form with login credentials
-        setResendEmail(email.trim());
-        setResendPassword(password);
-        setShowResendPanel(true);
-        return;
-      }
 
       showToastSuccess('Berhasil masuk! Selamat belajar 🎉');
       router.push('/dashboard');
@@ -65,48 +50,6 @@ export default function LoginPage() {
       showToastError(errMsg);
     } finally {
       setLoadingEmail(false);
-    }
-  };
-
-  const handleResendVerification = async () => {
-    if (!resendEmail.trim() || !resendPassword.trim()) {
-      showToastError('Email dan password wajib diisi untuk mengirim ulang verifikasi.');
-      return;
-    }
-    try {
-      setLoadingResend(true);
-      console.log('[VERIFIKASI] Mencoba sign in untuk resend verification...');
-      const userCredential = await signInWithEmailAndPassword(auth, resendEmail.trim(), resendPassword);
-      console.log('[VERIFIKASI] Sign in berhasil. User:', userCredential.user.email);
-      console.log('[VERIFIKASI] emailVerified:', userCredential.user.emailVerified);
-
-      if (userCredential.user.emailVerified) {
-        showToastSuccess('Email kamu sudah terverifikasi! Silakan login langsung.');
-        await auth.signOut();
-        setShowResendPanel(false);
-        return;
-      }
-
-      console.log('[VERIFIKASI] Mengirim email verifikasi...');
-      await sendEmailVerification(userCredential.user);
-      console.log('[VERIFIKASI] sendEmailVerification() berhasil dipanggil! Cek inbox/spam.');
-      
-      await auth.signOut();
-      showToastSuccess('Email verifikasi berhasil dikirim! 📨 Cek inbox DAN folder spam kamu. Email dari noreply@aikuis-xxxxx.firebaseapp.com');
-    } catch (err: any) {
-      console.error('[VERIFIKASI] Error:', err);
-      console.error('[VERIFIKASI] Error code:', err.code);
-      console.error('[VERIFIKASI] Error message:', err.message);
-      
-      let errMsg = 'Gagal mengirim ulang email verifikasi.';
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-        errMsg = 'Email atau password salah. Coba periksa kembali!';
-      } else if (err.code === 'auth/too-many-requests') {
-        errMsg = 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.';
-      }
-      showToastError(errMsg);
-    } finally {
-      setLoadingResend(false);
     }
   };
 
@@ -211,40 +154,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Resend Verification Card - Only shows after unverified login attempt */}
-        {showResendPanel && (
-          <div className="neo-card bg-white w-full flex flex-col gap-4 p-6">
-            <div className="flex items-center gap-3 mb-1">
-              <div className="bg-neo-purple neo-border p-2 rounded-lg neo-shadow-sm">
-                <Mail size={20} className="text-white" />
-              </div>
-              <div className="text-left">
-                <p className="font-black text-sm">Email belum diverifikasi!</p>
-                <p className="text-xs font-bold text-gray-500">Kirim ulang email verifikasi</p>
-              </div>
-            </div>
 
-            <p className="text-xs font-bold text-gray-600 bg-yellow-100 border-2 border-yellow-400 rounded-xl p-3">
-              💡 Klik tombol di bawah untuk mengirim ulang email verifikasi. Pastikan cek folder <strong>Spam/Junk</strong> juga!
-            </p>
-
-            <button
-              type="button"
-              onClick={handleResendVerification}
-              disabled={loadingResend}
-              className="neo-button w-full bg-neo-purple text-white text-base flex items-center justify-center gap-2"
-            >
-              {loadingResend ? (
-                <Loader2 className="animate-spin text-white" size={20} />
-              ) : (
-                <>
-                  <Mail size={18} />
-                  Kirim Ulang Verifikasi Email 📨
-                </>
-              )}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

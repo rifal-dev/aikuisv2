@@ -105,14 +105,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </span>
               <span className="text-xl sm:text-2xl">👋</span>
             </div>
-            {user.photoURL && (
-              <img 
-                src={user.photoURL} 
-                alt="Profile" 
-                className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl neo-border neo-shadow-sm bg-neo-yellow object-cover"
-                referrerPolicy="no-referrer"
-              />
-            )}
+            <img 
+              src={user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`} 
+              alt="Profile" 
+              className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl neo-border neo-shadow-sm bg-white object-cover"
+              referrerPolicy="no-referrer"
+            />
           </header>
           {children}
         </div>

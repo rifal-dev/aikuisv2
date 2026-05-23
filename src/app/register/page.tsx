@@ -3,7 +3,7 @@
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import { auth } from '@/lib/firebase';
-import { createUserWithEmailAndPassword, updateProfile, sendEmailVerification } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { BrainCircuit, Eye, EyeOff, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -47,14 +47,8 @@ export default function RegisterPage() {
         displayName: name.trim()
       });
 
-      // Send email verification
-      await sendEmailVerification(userCredential.user);
-
-      // Sign out unverified session
-      await auth.signOut();
-
-      showToastSuccess('Pendaftaran berhasil! Email verifikasi telah dikirim. Silakan cek inbox/spam kamu sebelum masuk. 📨');
-      router.push('/login');
+      showToastSuccess('Pendaftaran berhasil! Selamat datang 🎉');
+      router.push('/dashboard');
     } catch (err: any) {
       console.error('Error registering with email:', err);
       let errMsg = 'Gagal mendaftar. Silakan coba lagi.';

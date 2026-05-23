@@ -116,9 +116,8 @@ export default function ProfilePage() {
             <div className="absolute -left-10 -bottom-10 w-32 h-32 bg-neo-pink rounded-full opacity-20 group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
             
             <div className="relative z-10 mb-6 mt-4">
-              <div className="absolute inset-0 bg-neo-yellow rounded-full translate-x-2 translate-y-2 border-4 border-black"></div>
               <img 
-                src={user.photoURL || 'https://via.placeholder.com/150'} 
+                src={user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.uid}`} 
                 alt="Profile Avatar" 
                 className="w-32 h-32 rounded-full border-4 border-black relative z-10 object-cover bg-white"
                 referrerPolicy="no-referrer"
