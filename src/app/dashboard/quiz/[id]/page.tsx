@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import { BrainCircuit, CheckCircle2, Loader2, XCircle, ChevronLeft, ChevronRight, LayoutGrid, Send, Timer, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import MarkdownRenderer from '@/components/MarkdownRenderer';
 
 interface Question {
   question: string;
@@ -315,20 +316,26 @@ export default function QuizExecutionPage() {
 
                 <div className="bg-white p-5 space-y-4">
                   {/* Question Text */}
-                  <p className="font-semibold text-base leading-relaxed text-gray-900">{q.question}</p>
+                  <div className="font-semibold text-base leading-relaxed text-gray-900">
+                    <MarkdownRenderer content={q.question} />
+                  </div>
 
                   {/* Answers */}
                   <div className="grid sm:grid-cols-2 gap-2">
-                    <div className={`rounded-xl border-2 p-3 text-sm ${isCorrect ? 'border-green-400 bg-green-50' : 'border-red-300 bg-red-50'}`}>
-                      <p className="font-black text-xs uppercase mb-1 text-gray-500">Jawabanmu</p>
-                      <p className={`font-bold ${isCorrect ? 'text-green-700' : 'text-red-600'}`}>{userAnswer || '—'}</p>
-                    </div>
-                    {!isCorrect && (
-                      <div className="rounded-xl border-2 border-green-400 bg-green-50 p-3 text-sm">
-                        <p className="font-black text-xs uppercase mb-1 text-gray-500">Jawaban Benar</p>
-                        <p className="font-bold text-green-700">{q.correctAnswer}</p>
+                      <div className={`rounded-xl border-2 p-3 text-sm overflow-hidden ${isCorrect ? 'border-green-400 bg-green-50' : 'border-red-300 bg-red-50'}`}>
+                        <p className="font-black text-xs uppercase mb-1 text-gray-500">Jawabanmu</p>
+                        <div className={`font-bold ${isCorrect ? 'text-green-700' : 'text-red-600'}`}>
+                          <MarkdownRenderer content={userAnswer || '—'} />
+                        </div>
                       </div>
-                    )}
+                      {!isCorrect && (
+                        <div className="rounded-xl border-2 border-green-400 bg-green-50 p-3 text-sm overflow-hidden">
+                          <p className="font-black text-xs uppercase mb-1 text-gray-500">Jawaban Benar</p>
+                          <div className="font-bold text-green-700">
+                            <MarkdownRenderer content={q.correctAnswer} />
+                          </div>
+                        </div>
+                      )}
                   </div>
 
                   {/* AI Explanation */}
@@ -336,7 +343,9 @@ export default function QuizExecutionPage() {
                     <p className="font-black text-xs uppercase text-gray-400 mb-2 flex items-center gap-1">
                       <BrainCircuit size={12} /> Penjelasan AI
                     </p>
-                    <p className="text-sm font-medium text-gray-700 leading-relaxed">{q.explanation}</p>
+                    <div className="text-sm font-medium text-gray-700 leading-relaxed">
+                      <MarkdownRenderer content={q.explanation} />
+                    </div>
                   </div>
                 </div>
               </motion.div>
@@ -468,9 +477,9 @@ export default function QuizExecutionPage() {
                 </div>
 
               {/* Teks soal proporsional */}
-              <h3 className="text-lg md:text-xl font-semibold mt-4 mb-8 leading-relaxed text-gray-900">
-                {currentQuestion.question}
-              </h3>
+              <div className="text-lg md:text-xl font-semibold mt-4 mb-8 leading-relaxed text-gray-900">
+                <MarkdownRenderer content={currentQuestion.question} />
+              </div>
 
               <div className="space-y-3">
                 {currentQuestion.options.map((option, i) => {
@@ -479,13 +488,13 @@ export default function QuizExecutionPage() {
                     <button
                       key={i}
                       onClick={() => handleSelectAnswer(option)}
-                      className={`w-full text-left p-4 rounded-xl border-4 font-medium text-base transition-all ${
+                      className={`w-full text-left p-4 rounded-xl border-4 font-medium text-base transition-all overflow-hidden ${
                         isSelected
                           ? 'border-black bg-neo-yellow translate-x-2 shadow-[4px_4px_0px_#000]'
                           : 'border-transparent bg-gray-100 hover:border-black/20 hover:bg-gray-200'
                       }`}
                     >
-                      {option}
+                      <MarkdownRenderer content={option} />
                     </button>
                   );
                 })}
