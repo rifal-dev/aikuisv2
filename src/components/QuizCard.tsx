@@ -1,6 +1,6 @@
 'use client';
 
-import { Play, FileText, MessageSquare, Download, Loader2 } from 'lucide-react';
+import { Play, FileText, ScanSearch, MessageSquare, Download, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
@@ -90,26 +90,35 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
         </h3>
 
         {/* Actions */}
-        <div className="flex gap-3 mt-auto">
+        <div className="flex gap-2 mt-auto">
           <Link
             href={`/dashboard/quiz/${id}`}
-            className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-2 border-black rounded-xl py-3 px-4 font-black text-center shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 uppercase tracking-wide text-sm sm:text-base"
+            className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-2 border-black rounded-xl py-2 px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
+            title={highestScore !== undefined ? "Ulangi Kuis" : "Mainkan Kuis"}
           >
             {highestScore !== undefined ? (
-              <>
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
-                Ulangi
-              </>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
             ) : (
-              <>
+              <span className="flex items-center gap-1.5 font-black uppercase tracking-wide text-sm">
                 <Play size={18} fill="currentColor" /> Mainkan
-              </>
+              </span>
             )}
           </Link>
+
+          {highestScore !== undefined && (
+            <Link
+              href={`/dashboard/quiz/${id}/review`}
+              className="flex-none bg-neo-blue text-white hover:bg-blue-600 border-2 border-black rounded-xl p-2 sm:px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center"
+              title="Review Kunci Jawaban & Penjelasan"
+            >
+              <ScanSearch size={20} />
+            </Link>
+          )}
+
           <button
             onClick={handleDownload}
             disabled={isDownloading}
-            className="bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
+            className="flex-none bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-2 sm:px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
             title="Unduh Kuis PDF"
           >
             {isDownloading ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
