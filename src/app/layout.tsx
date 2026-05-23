@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI Kuis - Juara Vibe Coding",
+  title: "AI Kuis - Generator Soal Otomatis",
   description: "Platform generate kuis otomatis dengan AI",
 };
 
