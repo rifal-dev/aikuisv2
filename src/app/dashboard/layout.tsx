@@ -92,9 +92,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Main Content */}
       <main className="flex-1 w-full overflow-y-auto pb-24 md:pb-0">
-        <div className="max-w-6xl mx-auto space-y-8 p-4 sm:p-6 lg:p-12">
+        <div id="dashboard-wrapper" className="max-w-6xl mx-auto space-y-8 p-4 sm:p-6 lg:p-12">
           {/* Mobile Header (Shows Logo on Mobile) */}
-          <header className="flex justify-between items-center bg-white neo-border px-4 py-3 sm:px-6 sm:py-4 rounded-2xl neo-shadow-sm mt-2 md:mt-0">
+          <header id="dashboard-header" className="flex justify-between items-center bg-white neo-border px-4 py-3 sm:px-6 sm:py-4 rounded-2xl neo-shadow-sm mt-2 md:mt-0">
             <div className="flex items-center gap-2">
               {/* Show logo on mobile only since desktop has it in sidebar */}
               <div className="md:hidden bg-neo-yellow neo-border p-1.5 rounded-lg mr-2">

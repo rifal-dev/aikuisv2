@@ -20,6 +20,17 @@ const AI_MODELS = [
   { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash Lite' },
 ];
 
+const LOADING_MESSAGES = [
+  "🧠 AI lagi mikir keras nih...",
+  "📚 Lagi baca-baca materinya...",
+  "✍️ Nyusun soal satu per satu...",
+  "🔍 Cari pertanyaan yang pas buat kamu...",
+  "⚡ Bentar lagi kelar, sabar ya...",
+  "🎯 Bikin pilihan jawaban yang tricky...",
+  "🤖 Otak AI lagi diperas abis...",
+  "🎲 Randomize tingkat kesulitan..."
+];
+
 export default function DashboardPage() {
   const [topic, setTopic] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -37,6 +48,7 @@ export default function DashboardPage() {
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
   const [fetchingQuizzes, setFetchingQuizzes] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -63,6 +75,19 @@ export default function DashboardPage() {
       }
     };
   }, []);
+
+  // Rotate loading messages
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+    if (loading) {
+      interval = setInterval(() => {
+        setLoadingMessageIndex((prev) => (prev + 1) % LOADING_MESSAGES.length);
+      }, 3000);
+    } else {
+      setLoadingMessageIndex(0);
+    }
+    return () => clearInterval(interval);
+  }, [loading]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -291,13 +316,97 @@ export default function DashboardPage() {
   const currentModelLabel = AI_MODELS.find(m => m.id === selectedModel)?.label || selectedModel;
 
   return (
-    <div className="space-y-8 md:space-y-12">
-      <div>
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-black mb-4 tracking-tighter">Mau belajar apa<br/>hari ini? ✨</h1>
-        <p className="font-bold text-lg md:text-xl text-gray-700">Ketik topik atau upload materi, biar AI yang siapkan kuisnya.</p>
-      </div>
+    <div className={`flex flex-col w-full ${loading ? 'fixed inset-0 z-40 bg-neo-bg md:left-64 pb-[80px] md:pb-6' : 'relative min-h-[calc(100vh-120px)] pb-4'}`}>
+      {/* Polka Dot Background (hanya saat loading) */}
+      {loading && (
+        <div 
+          className="absolute inset-0 z-0 opacity-[0.15] pointer-events-none" 
+          style={{ 
+            backgroundImage: 'radial-gradient(#1C1C1C 2px, transparent 2px)', 
+            backgroundSize: '24px 24px' 
+          }}
+        />
+      )}
 
-      <div className="flex flex-col relative">
+      {loading ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 md:gap-4 relative z-10 w-full max-w-xl mx-auto overflow-hidden min-h-0 pt-4 md:pt-8">
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
+            className="bg-neo-yellow neo-border p-3 md:p-4 rounded-full neo-shadow shrink-0"
+          >
+            <Bot size={36} className="text-neo-fg" strokeWidth={1.5} />
+          </motion.div>
+          
+          <div className="h-10 md:h-14 flex items-center justify-center shrink-0">
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={loadingMessageIndex}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.3 }}
+                className="text-xl md:text-2xl font-black text-center px-4"
+              >
+                {LOADING_MESSAGES[loadingMessageIndex]}
+              </motion.p>
+            </AnimatePresence>
+          </div>
+
+          <div className="w-full mt-1 md:mt-2 px-4 flex justify-center flex-1 min-h-[60px] max-h-[260px] overflow-hidden">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.5 }}
+              className="bg-white border-4 border-black rounded-2xl flex flex-col h-full shadow-[4px_4px_0px_#000] overflow-hidden animate-pulse w-full max-w-sm"
+            >
+              {/* Faux Top Accent */}
+              <div className="h-1 md:h-3 w-full bg-gray-200 border-b-4 border-black shrink-0"></div>
+              
+              <div className="p-2 md:p-5 flex flex-col flex-1 overflow-hidden justify-between">
+                {/* Header tags */}
+                <div className="flex justify-between items-start mb-1 shrink-0">
+                  <div className="flex gap-2">
+                    <div className="h-4 w-12 md:h-5 md:w-14 bg-gray-200 rounded-full border-2 border-black"></div>
+                    <div className="h-4 w-14 md:h-5 md:w-16 bg-gray-200 rounded-full border-2 border-black"></div>
+                  </div>
+                  <div className="h-6 w-6 md:h-7 md:w-7 bg-gray-200 rounded-lg border-2 border-black"></div>
+                </div>
+                
+                {/* Title lines */}
+                <div className="space-y-2 flex flex-col justify-center my-1">
+                  <div className="h-5 bg-gray-200 rounded w-full"></div>
+                  <div className="h-5 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-5 bg-gray-200 rounded w-5/6"></div>
+                </div>
+                
+                {/* Actions */}
+                <div className="flex gap-2 mt-auto shrink-0">
+                  <div className="flex-1 h-9 bg-gray-200 border-2 border-black rounded-xl"></div>
+                  <div className="flex-none w-9 h-9 bg-gray-200 border-2 border-black rounded-xl"></div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+          
+          <div className="w-full px-4 mt-4">
+            <div className="bg-white rounded-full h-4 neo-border overflow-hidden w-full relative">
+              <motion.div 
+                className="bg-neo-green h-full border-r-2 border-black absolute left-0 top-0" 
+                animate={{ width: ['0%', '100%'] }} 
+                transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4 mb-6 relative z-10 pt-4">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black mb-2 tracking-tighter">Mau belajar apa<br/>hari ini? ✨</h1>
+          <p className="font-bold text-lg md:text-xl text-gray-700">Ketik topik atau upload materi, biar AI yang siapkan kuisnya.</p>
+        </div>
+      )}
+
+      <div className={`flex flex-col relative transition-all duration-500 ease-in-out z-20 ${loading ? 'mt-auto shrink-0 px-4 md:px-8' : ''}`}>
         {/* Selected File Indicator (Outside & Above Textarea with smooth height transition) */}
         <div 
           className={`grid transition-all duration-300 ease-out z-10 ${
@@ -443,7 +552,8 @@ export default function DashboardPage() {
       </div>
 
       {/* Recent Quizzes Bento Section */}
-      <div className="neo-card bg-white mt-8 md:mt-12">
+      {!loading && (
+        <div className="neo-card bg-white mt-8 md:mt-12">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6 border-b-4 border-black pb-4">
           <h2 className="text-2xl md:text-3xl font-black flex items-center gap-3">
             <div className="bg-neo-orange p-2 rounded-full neo-border">
@@ -490,6 +600,7 @@ export default function DashboardPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Settings Popup Overlay (Rendered via Portal for z-index safety) */}
       {mounted && createPortal(
