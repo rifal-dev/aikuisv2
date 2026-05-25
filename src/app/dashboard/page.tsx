@@ -316,7 +316,7 @@ export default function DashboardPage() {
   const currentModelLabel = AI_MODELS.find(m => m.id === selectedModel)?.label || selectedModel;
 
   return (
-    <div className={`flex flex-col w-full ${loading ? 'fixed inset-0 z-40 bg-neo-bg md:left-64 pb-[80px] md:pb-6' : 'relative min-h-[calc(100vh-120px)] pb-4'}`}>
+    <div className={`flex flex-col ${loading ? 'fixed inset-0 z-40 bg-neo-bg md:left-64 overflow-hidden' : 'relative w-full min-h-[calc(100vh-120px)] pb-4'}`}>
       {/* Polka Dot Background (hanya saat loading) */}
       {loading && (
         <div 
@@ -329,15 +329,18 @@ export default function DashboardPage() {
       )}
 
       {loading ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-2 md:gap-4 relative z-10 w-full max-w-xl mx-auto overflow-hidden min-h-0 pt-4 md:pt-8">
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 md:gap-3 relative z-10 w-full max-w-xl mx-auto px-4 py-2 min-h-0 overflow-hidden">
+          {/* Rotating Bot Icon */}
           <motion.div
             animate={{ rotate: 360 }}
             transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
             className="bg-neo-yellow neo-border p-3 md:p-4 rounded-full neo-shadow shrink-0"
           >
-            <Bot size={36} className="text-neo-fg" strokeWidth={1.5} />
+            <Bot size={36} className="text-neo-fg md:hidden" strokeWidth={1.5} />
+            <Bot size={48} className="text-neo-fg hidden md:block" strokeWidth={1.5} />
           </motion.div>
           
+          {/* Rotating Loading Messages */}
           <div className="h-10 md:h-14 flex items-center justify-center shrink-0">
             <AnimatePresence mode="wait">
               <motion.p
@@ -346,51 +349,50 @@ export default function DashboardPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.3 }}
-                className="text-xl md:text-2xl font-black text-center px-4"
+                className="text-lg md:text-2xl font-black text-center"
               >
                 {LOADING_MESSAGES[loadingMessageIndex]}
               </motion.p>
             </AnimatePresence>
           </div>
 
-          <div className="w-full mt-1 md:mt-2 px-4 flex justify-center flex-1 min-h-[60px] max-h-[260px] overflow-hidden">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5 }}
-              className="bg-white border-4 border-black rounded-2xl flex flex-col h-full shadow-[4px_4px_0px_#000] overflow-hidden animate-pulse w-full max-w-sm"
-            >
-              {/* Faux Top Accent */}
-              <div className="h-1 md:h-3 w-full bg-gray-200 border-b-4 border-black shrink-0"></div>
-              
-              <div className="p-2 md:p-5 flex flex-col flex-1 overflow-hidden justify-between">
-                {/* Header tags */}
-                <div className="flex justify-between items-start mb-1 shrink-0">
-                  <div className="flex gap-2">
-                    <div className="h-4 w-12 md:h-5 md:w-14 bg-gray-200 rounded-full border-2 border-black"></div>
-                    <div className="h-4 w-14 md:h-5 md:w-16 bg-gray-200 rounded-full border-2 border-black"></div>
-                  </div>
-                  <div className="h-6 w-6 md:h-7 md:w-7 bg-gray-200 rounded-lg border-2 border-black"></div>
+          {/* Skeleton Quiz Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5 }}
+            className="bg-white border-4 border-black rounded-2xl flex flex-col shadow-[4px_4px_0px_#000] overflow-hidden animate-pulse w-full max-w-xs shrink min-h-0"
+          >
+            {/* Top Accent Bar */}
+            <div className="h-2 md:h-3 w-full bg-gray-200 border-b-4 border-black shrink-0"></div>
+            
+            <div className="p-3 md:p-5 flex flex-col flex-1 min-h-0">
+              {/* Header tags */}
+              <div className="flex justify-between items-start mb-3 shrink-0">
+                <div className="flex gap-2">
+                  <div className="h-5 w-14 bg-gray-200 rounded-full border-2 border-black"></div>
+                  <div className="h-5 w-16 bg-gray-200 rounded-full border-2 border-black"></div>
                 </div>
-                
-                {/* Title lines */}
-                <div className="space-y-2 flex flex-col justify-center my-1">
-                  <div className="h-5 bg-gray-200 rounded w-full"></div>
-                  <div className="h-5 bg-gray-200 rounded w-3/4"></div>
-                  <div className="h-5 bg-gray-200 rounded w-5/6"></div>
-                </div>
-                
-                {/* Actions */}
-                <div className="flex gap-2 mt-auto shrink-0">
-                  <div className="flex-1 h-9 bg-gray-200 border-2 border-black rounded-xl"></div>
-                  <div className="flex-none w-9 h-9 bg-gray-200 border-2 border-black rounded-xl"></div>
-                </div>
+                <div className="h-7 w-7 bg-gray-200 rounded-xl border-2 border-black"></div>
               </div>
-            </motion.div>
-          </div>
+              
+              {/* Title placeholder lines */}
+              <div className="space-y-3 my-2 flex-1 flex flex-col justify-center">
+                <div className="h-5 bg-gray-200 rounded w-full"></div>
+                <div className="h-5 bg-gray-200 rounded w-3/4"></div>
+              </div>
+              
+              {/* Action buttons placeholder */}
+              <div className="flex gap-2 mt-auto shrink-0">
+                <div className="flex-1 h-10 bg-gray-200 border-2 border-black rounded-xl"></div>
+                <div className="flex-none w-10 h-10 bg-gray-200 border-2 border-black rounded-xl"></div>
+              </div>
+            </div>
+          </motion.div>
           
-          <div className="w-full px-4 mt-4">
-            <div className="bg-white rounded-full h-4 neo-border overflow-hidden w-full relative">
+          {/* Progress Bar */}
+          <div className="w-full shrink-0">
+            <div className="bg-white rounded-full h-3 md:h-4 neo-border overflow-hidden w-full relative">
               <motion.div 
                 className="bg-neo-green h-full border-r-2 border-black absolute left-0 top-0" 
                 animate={{ width: ['0%', '100%'] }} 
@@ -406,7 +408,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className={`flex flex-col relative transition-all duration-500 ease-in-out z-20 ${loading ? 'mt-auto shrink-0 px-4 md:px-8' : ''}`}>
+      <div className={`flex flex-col relative transition-all duration-500 ease-in-out z-20 ${loading ? 'shrink-0 px-4 md:px-8 pb-[76px] md:pb-2' : ''}`}>
         {/* Selected File Indicator (Outside & Above Textarea with smooth height transition) */}
         <div 
           className={`grid transition-all duration-300 ease-out z-10 ${
@@ -438,7 +440,7 @@ export default function DashboardPage() {
             onChange={(e) => setTopic(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ketik topik kuis di sini (misal: Kerajaan Majapahit)..."
-            className="w-full bg-transparent px-4 md:px-6 pt-4 md:pt-6 pb-2 text-lg md:text-xl font-bold resize-none focus:outline-none min-h-[80px] md:min-h-[60px]"
+            className={`w-full bg-transparent px-4 md:px-6 pb-2 text-lg md:text-xl font-bold resize-none focus:outline-none ${loading ? 'pt-2 min-h-[36px]' : 'pt-4 md:pt-6 min-h-[80px] md:min-h-[60px]'}`}
             disabled={loading}
           />
 
