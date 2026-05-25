@@ -40,11 +40,12 @@ export default function DashboardPage() {
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const { user } = useAuth();
   const router = useRouter();
   const { error: showError, success: showSuccess, info: showInfo } = useToast();
 
-  // Load from Local Storage on Mount
+  // Load from Local Storage on Mount and AbortController Cleanup
   useEffect(() => {
     setMounted(true);
     const savedCount = localStorage.getItem('quiz_questionCount');
@@ -55,6 +56,12 @@ export default function DashboardPage() {
     if (savedDiff) setDifficulty(savedDiff);
     if (savedTime) setTimeLimit(Number(savedTime));
     if (savedModel && AI_MODELS.find(m => m.id === savedModel)) setSelectedModel(savedModel);
+
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, []);
 
   // Close dropdown when clicking outside
@@ -145,6 +152,15 @@ export default function DashboardPage() {
     }
   };
 
+  const handleCancel = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setLoading(false);
+    showInfo('Pembuatan kuis dibatalkan.');
+  };
+
   const handleGenerate = async () => {
     if (!topic.trim() && !file) {
       showError('Masukkan topik atau upload file dulu!');
@@ -163,6 +179,9 @@ export default function DashboardPage() {
 
       let res: Response;
 
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       if (file) {
         // ── Mode Dokumen ─────────────────────────────────────────────────────
         showInfo('Membaca dokumen dan mengirim ke AI...');
@@ -176,6 +195,7 @@ export default function DashboardPage() {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${idToken}` },
           body: formData,
+          signal: controller.signal,
         });
       } else {
         // ── Mode Prompt / Topik ──────────────────────────────────────────────
@@ -186,10 +206,13 @@ export default function DashboardPage() {
             'Authorization': `Bearer ${idToken}`,
           },
           body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty, model: selectedModel }),
+          signal: controller.signal,
         });
       }
 
       const data = await res.json();
+      
+      abortControllerRef.current = null;
 
       if (!res.ok) {
         throw new Error(data.error || 'Gagal membuat kuis dari server');
@@ -213,6 +236,13 @@ export default function DashboardPage() {
       router.push(`/dashboard/quiz/${docRef.id}/success`);
       
     } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.log("Quiz generation aborted by user.");
+        setLoading(false);
+        abortControllerRef.current = null;
+        return;
+      }
+
       console.error("Error generating quiz:", error);
       let errorMessage = error.message || "Terjadi kesalahan tidak terduga.";
       
@@ -245,6 +275,16 @@ export default function DashboardPage() {
       
       showError(errorMessage);
       setLoading(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!loading && (topic.trim() || file)) {
+        handleGenerate();
+      }
     }
   };
 
@@ -287,6 +327,7 @@ export default function DashboardPage() {
           <textarea
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
+            onKeyDown={handleKeyDown}
             placeholder="Ketik topik kuis di sini (misal: Kerajaan Majapahit)..."
             className="w-full bg-transparent px-4 md:px-6 pt-4 md:pt-6 pb-2 text-lg md:text-xl font-bold resize-none focus:outline-none min-h-[80px] md:min-h-[60px]"
             disabled={loading}
@@ -371,19 +412,29 @@ export default function DashboardPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Generate Button */}
-              <button 
-                onClick={handleGenerate}
-                disabled={loading || (!topic.trim() && !file)}
-                className={`p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
-                  (!topic.trim() && !file) || loading 
-                    ? 'text-gray-300 cursor-not-allowed' 
-                    : 'text-black hover:bg-gray-100 active:scale-95'
-                }`}
-                title="Kirim"
-              >
-                {loading ? <Loader2 size={24} className="animate-spin text-gray-500" /> : <Send size={24} fill="currentColor" strokeWidth={1} />}
-              </button>
+              {/* Generate / Cancel Button */}
+              {loading ? (
+                <button 
+                  onClick={handleCancel}
+                  className="w-11 h-11 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
+                  title="Batalkan"
+                >
+                  <div className="w-3.5 h-3.5 bg-white rounded-[2px]" />
+                </button>
+              ) : (
+                <button 
+                  onClick={handleGenerate}
+                  disabled={!topic.trim() && !file}
+                  className={`p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
+                    !topic.trim() && !file
+                      ? 'text-gray-300 cursor-not-allowed' 
+                      : 'text-black hover:bg-gray-100 active:scale-95'
+                  }`}
+                  title="Kirim"
+                >
+                  <Send size={24} fill="currentColor" strokeWidth={1} />
+                </button>
+              )}
             </div>
           </div>
 
