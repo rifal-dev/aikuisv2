@@ -117,7 +117,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </main>
 
       {/* Bottom Navigation (Mobile Only) */}
-      <nav className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t-4 border-black flex items-center justify-around p-2 z-50">
+      <nav id="mobile-bottom-nav" className="md:hidden fixed bottom-0 left-0 w-full bg-white border-t-4 border-black flex items-center justify-around p-2 z-50 transition-all duration-500">
         {navLinks.map((link) => {
             const isActive = pathname === link.href;
             const Icon = link.icon;

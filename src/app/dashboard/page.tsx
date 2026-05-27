@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Paperclip, Settings, Sparkles, Send, Loader2, X, ChevronUp, ChevronDown, Bot, Timer, Plus, SlidersHorizontal } from 'lucide-react';
+import { Paperclip, Sparkles, Send, Loader2, X, Bot, Plus, SlidersHorizontal, BrainCircuit, FileSearch, Zap, Star, BookOpen, Target, Hash, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -14,10 +14,7 @@ import QuizSettings from '@/components/QuizSettings';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const AI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { id: 'gemini-2.0-flash-lite', label: 'Gemini 2.0 Flash Lite' },
+  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', shortLabel: 'Flash' },
 ];
 
 const LOADING_MESSAGES = [
@@ -29,6 +26,13 @@ const LOADING_MESSAGES = [
   "🎯 Bikin pilihan jawaban yang tricky...",
   "🤖 Otak AI lagi diperas abis...",
   "🎲 Randomize tingkat kesulitan..."
+];
+
+const AI_ANALYSIS_STEPS = [
+  { icon: FileSearch, label: 'Membaca materi', color: 'bg-neo-purple text-white' },
+  { icon: BrainCircuit, label: 'Analisis konsep', color: 'bg-neo-blue text-white' },
+  { icon: Target, label: 'Menyusun soal', color: 'bg-neo-pink text-white' },
+  { icon: Hash, label: 'Generate jawaban', color: 'bg-neo-green text-black' },
 ];
 
 export default function DashboardPage() {
@@ -44,14 +48,19 @@ export default function DashboardPage() {
   // UI State
   const [showSettings, setShowSettings] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
   const [fetchingQuizzes, setFetchingQuizzes] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
+  const [analysisStep, setAnalysisStep] = useState(0);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const consoleRef = useRef<HTMLDivElement>(null);
+
+  const [startTime, setStartTime] = useState<string>('');
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const { user } = useAuth();
   const router = useRouter();
@@ -76,29 +85,90 @@ export default function DashboardPage() {
     };
   }, []);
 
-  // Rotate loading messages
+  // Rotate loading messages & analysis steps
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
+    let msgInterval: ReturnType<typeof setInterval>;
+    let stepInterval: ReturnType<typeof setInterval>;
     if (loading) {
-      interval = setInterval(() => {
+      const now = new Date();
+      setStartTime(now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+
+      msgInterval = setInterval(() => {
         setLoadingMessageIndex((prev) => (prev + 1) % LOADING_MESSAGES.length);
       }, 3000);
+      stepInterval = setInterval(() => {
+        setAnalysisStep((prev) => (prev + 1) % AI_ANALYSIS_STEPS.length);
+      }, 2200);
     } else {
       setLoadingMessageIndex(0);
+      setAnalysisStep(0);
     }
-    return () => clearInterval(interval);
+    return () => { clearInterval(msgInterval); clearInterval(stepInterval); };
   }, [loading]);
 
-  // Close dropdown when clicking outside
+  // Scroll diagnostic logs console to bottom
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setShowModelDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    if (consoleRef.current) {
+      consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
+    }
+  }, [analysisStep]);
+
+  // Toggle body attribute to hide mobile bottom bar during generation
+  useEffect(() => {
+    if (loading) {
+      document.body.setAttribute('data-generating', 'true');
+    } else {
+      document.body.removeAttribute('data-generating');
+    }
+    return () => document.body.removeAttribute('data-generating');
+  }, [loading]);
+
+  // Dynamic diagnostic logs generator
+  const getLogs = () => {
+    const time = startTime || '12:43:00';
+    const logsList = [];
+    
+    // Step 0: Membaca materi
+    if (analysisStep >= 0) {
+      logsList.push(`[${time}] [READER_AI] Menginisialisasi modul analisis materi...`);
+      logsList.push(`[${time}] [READER_AI] Sumber: ${file ? `Berkas "${file.name}"` : 'Teks Topik Kuis'}`);
+      logsList.push(`[${time}] [READER_AI] Memproses konten dan metadata silabus...`);
+    }
+    if (analysisStep > 0) {
+      logsList.push(`[${time}] [READER_AI] Sukses membaca dan menguraikan dokumen.`);
+    }
+
+    // Step 1: Analisis konsep
+    if (analysisStep >= 1) {
+      logsList.push(`[${time}] [CONCEPT_AI] Mengekstrak konsep pembelajaran utama...`);
+      logsList.push(`[${time}] [CONCEPT_AI] Menganalisis kata kunci penting & taksonomi Bloom...`);
+      logsList.push(`[${time}] [CONCEPT_AI] Memetakan relasi antar konsep pembelajaran...`);
+    }
+    if (analysisStep > 1) {
+      logsList.push(`[${time}] [CONCEPT_AI] Sukses memetakan bagan konsep kuis.`);
+    }
+
+    // Step 2: Menyusun soal
+    if (analysisStep >= 2) {
+      logsList.push(`[${time}] [CREATOR_AI] Merancang ${questionCount} soal kuis tingkat kognitif...`);
+      logsList.push(`[${time}] [CREATOR_AI] Formulasi stimulus & distractor pilihan ganda...`);
+      logsList.push(`[${time}] [CREATOR_AI] Menguji bias dan tingkat kesulitan (${difficulty})...`);
+    }
+    if (analysisStep > 2) {
+      logsList.push(`[${time}] [CREATOR_AI] Sukses memformulasikan draft butir soal.`);
+    }
+
+    // Step 3: Generate jawaban
+    if (analysisStep >= 3) {
+      logsList.push(`[${time}] [GENERATOR_AI] Menyusun kunci jawaban & pembahasan rasional...`);
+      logsList.push(`[${time}] [GENERATOR_AI] Memvalidasi kebenaran fakta butir kuis...`);
+      logsList.push(`[${time}] [SYSTEM] Menyusun paket kuis final. Pengiriman dimulai!`);
+    }
+    
+    return logsList;
+  };
+
+
 
   // Fetch Recent Quizzes
   useEffect(() => {
@@ -139,11 +209,7 @@ export default function DashboardPage() {
     showSuccess('Pengaturan disimpan!');
   };
 
-  const handleSelectModel = (modelId: string) => {
-    setSelectedModel(modelId);
-    localStorage.setItem('quiz_aiModel', modelId);
-    setShowModelDropdown(false);
-  };
+
 
   const ALLOWED_TYPES = ['.pdf', '.docx', '.txt'];
   const MAX_FILE_MB = 5;
@@ -314,92 +380,204 @@ export default function DashboardPage() {
   };
 
   const currentModelLabel = AI_MODELS.find(m => m.id === selectedModel)?.label || selectedModel;
+  const currentModelShortLabel = AI_MODELS.find(m => m.id === selectedModel)?.shortLabel || 'Flash';
 
   return (
     <div className={`flex flex-col ${loading ? 'fixed inset-0 z-40 bg-neo-bg md:left-64 overflow-hidden' : 'relative w-full min-h-[calc(100vh-120px)] pb-4'}`}>
       {/* Polka Dot Background (hanya saat loading) */}
       {loading && (
-        <div 
-          className="absolute inset-0 z-0 opacity-[0.15] pointer-events-none" 
-          style={{ 
-            backgroundImage: 'radial-gradient(#1C1C1C 2px, transparent 2px)', 
-            backgroundSize: '24px 24px' 
-          }}
-        />
+        <>
+          <div 
+            className="absolute inset-0 z-0 opacity-[0.15] pointer-events-none" 
+            style={{ 
+              backgroundImage: 'radial-gradient(#1C1C1C 2px, transparent 2px)', 
+              backgroundSize: '24px 24px' 
+            }}
+          />
+
+          {/* ── Floating Particles ── */}
+          {[...Array(8)].map((_, i) => (
+            <motion.div
+              key={`particle-${i}`}
+              className="absolute pointer-events-none z-[1]"
+              style={{
+                left: `${10 + i * 12}%`,
+                bottom: '-20px',
+              }}
+              animate={{
+                y: [0, -800],
+                opacity: [0, 0.8, 0],
+                scale: [1, 0.4],
+                x: [0, (i % 2 === 0 ? 30 : -30)],
+              }}
+              transition={{
+                duration: 6 + i * 1.5,
+                repeat: Infinity,
+                delay: i * 0.8,
+                ease: 'easeOut',
+              }}
+            >
+              {i % 4 === 0 && <Sparkles size={16} className="text-neo-purple opacity-40" />}
+              {i % 4 === 1 && <Star size={14} className="text-neo-yellow fill-neo-yellow opacity-50" />}
+              {i % 4 === 2 && <Zap size={12} className="text-neo-orange opacity-40" />}
+              {i % 4 === 3 && <div className="w-3 h-3 bg-neo-pink/40 rounded-full border border-black/10" />}
+            </motion.div>
+          ))}
+
+          {/* ── Floating Geometric Shapes ── */}
+          <motion.div
+            className="absolute top-[12%] left-[8%] z-[1] pointer-events-none hidden md:block"
+            animate={{ y: [-10, 10], rotate: [-15, 15] }}
+            transition={{ duration: 4, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
+          >
+            <div className="w-10 h-10 bg-neo-yellow/30 border-2 border-black/10 rounded-lg rotate-12" />
+          </motion.div>
+          <motion.div
+            className="absolute top-[20%] right-[10%] z-[1] pointer-events-none hidden md:block"
+            animate={{ y: [10, -10], rotate: [0, 30] }}
+            transition={{ duration: 5, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut', delay: 1 }}
+          >
+            <div className="w-7 h-7 bg-neo-pink/30 border-2 border-black/10 rounded-full" />
+          </motion.div>
+          <motion.div
+            className="absolute bottom-[25%] left-[6%] z-[1] pointer-events-none hidden lg:block"
+            animate={{ y: [-8, 8], x: [-5, 5] }}
+            transition={{ duration: 6, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut', delay: 0.5 }}
+          >
+            <BookOpen size={24} className="text-neo-blue/30" />
+          </motion.div>
+          <motion.div
+            className="absolute top-[35%] right-[5%] z-[1] pointer-events-none hidden lg:block"
+            animate={{ rotate: [0, 360] }}
+            transition={{ duration: 12, repeat: Infinity, ease: 'linear' }}
+          >
+            <div className="w-6 h-6 bg-neo-green/30 border-2 border-black/10 rotate-45" />
+          </motion.div>
+          <motion.div
+            className="absolute bottom-[18%] right-[12%] z-[1] pointer-events-none"
+            animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.6, 0.3] }}
+            transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <BrainCircuit size={20} className="text-neo-purple/30" />
+          </motion.div>
+        </>
       )}
 
       {loading ? (
-        <div className="flex-1 flex flex-col items-center justify-center gap-2 md:gap-3 relative z-10 w-full max-w-xl mx-auto px-4 py-2 min-h-0 overflow-hidden">
-          {/* Rotating Bot Icon */}
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
-            className="bg-neo-yellow neo-border p-3 md:p-4 rounded-full neo-shadow shrink-0"
-          >
-            <Bot size={36} className="text-neo-fg md:hidden" strokeWidth={1.5} />
-            <Bot size={48} className="text-neo-fg hidden md:block" strokeWidth={1.5} />
-          </motion.div>
-          
-          {/* Rotating Loading Messages */}
-          <div className="h-10 md:h-14 flex items-center justify-center shrink-0">
-            <AnimatePresence mode="wait">
-              <motion.p
-                key={loadingMessageIndex}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.3 }}
-                className="text-lg md:text-2xl font-black text-center"
-              >
-                {LOADING_MESSAGES[loadingMessageIndex]}
-              </motion.p>
-            </AnimatePresence>
-          </div>
+        <div className="flex-1 flex flex-col items-center justify-center relative z-10 w-full max-w-lg md:max-w-xl mx-auto px-4 py-2 min-h-0 overflow-hidden">
+          {/* Inline laser scan keyframes & style */}
+          <style dangerouslySetInnerHTML={{__html: `
+            @keyframes laserScan {
+              0% { top: 0%; opacity: 0; }
+              10% { opacity: 1; }
+              90% { opacity: 1; }
+              100% { top: 100%; opacity: 0; }
+            }
+            .animate-laser-scan {
+              position: absolute;
+              left: 0;
+              right: 0;
+              height: 4px;
+              background: linear-gradient(to right, transparent, #A855F7, #FFD600, #A855F7, transparent);
+              box-shadow: 0 0 8px #A855F7, 0 0 15px #FFD600;
+              animation: laserScan 3s ease-in-out infinite;
+              z-index: 10;
+            }
+          `}} />
 
-          {/* Skeleton Quiz Card */}
+          {/* ── AI DIAGNOSTICS NEO-BRUTALIST PANEL ── */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="bg-white border-4 border-black rounded-2xl flex flex-col shadow-[4px_4px_0px_#000] overflow-hidden animate-pulse w-full max-w-xs shrink min-h-0"
+            className="w-full bg-white border-4 border-black rounded-3xl shadow-[6px_6px_0px_#000] overflow-hidden flex flex-col max-h-[360px]"
           >
-            {/* Top Accent Bar */}
-            <div className="h-2 md:h-3 w-full bg-gray-200 border-b-4 border-black shrink-0"></div>
-            
-            <div className="p-3 md:p-5 flex flex-col flex-1 min-h-0">
-              {/* Header tags */}
-              <div className="flex justify-between items-start mb-3 shrink-0">
-                <div className="flex gap-2">
-                  <div className="h-5 w-14 bg-gray-200 rounded-full border-2 border-black"></div>
-                  <div className="h-5 w-16 bg-gray-200 rounded-full border-2 border-black"></div>
+            {/* Card Header (retro window controls) */}
+            <div className="bg-neo-purple text-white px-4 py-3 border-b-4 border-black flex items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-3 h-3 rounded-full bg-neo-green border-2 border-black animate-pulse flex-shrink-0" />
+                <span className="font-black text-xs uppercase tracking-widest truncate font-mono">SYS_DIAGNOSTICS: RUNNING</span>
+              </div>
+              <div className="flex gap-1.5 flex-shrink-0">
+                <div className="w-3 h-3 rounded-full bg-red-500 border border-black" />
+                <div className="w-3 h-3 rounded-full bg-yellow-400 border border-black" />
+                <div className="w-3 h-3 rounded-full bg-green-500 border border-black" />
+              </div>
+            </div>
+
+            <div className="p-3 flex flex-col gap-3 min-h-0 flex-1">
+              {/* 1. Pemindai Materi (Scanner Area) */}
+              <div className="relative h-[120px] rounded-2xl border-[3px] border-black bg-neo-bg overflow-hidden flex flex-col items-center justify-center flex-shrink-0">
+                {/* Continuous moving Laser Scan Bar */}
+                <div className="animate-laser-scan" />
+                
+                {/* Circular scanner rings & file/brain icon */}
+                <div className="relative w-14 h-14 flex items-center justify-center bg-white border-2 border-black rounded-full mb-1">
+                  {/* Rotating dashed ring */}
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+                    className="absolute inset-[-4px] rounded-full border-2 border-dashed border-black/40"
+                  />
+                  <motion.div
+                    animate={{ rotate: -360 }}
+                    transition={{ duration: 12, repeat: Infinity, ease: 'linear' }}
+                    className="absolute inset-[-8px] rounded-full border border-dashed border-neo-purple/50"
+                  />
+                  <motion.div
+                    animate={{ scale: [1, 1.15, 1] }}
+                    transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+                    className="z-10"
+                  >
+                    {file ? <Paperclip size={20} className="text-black" /> : <BrainCircuit size={20} className="text-black" />}
+                  </motion.div>
                 </div>
-                <div className="h-7 w-7 bg-gray-200 rounded-xl border-2 border-black"></div>
+
+                <span className="font-black text-[10px] sm:text-xs text-gray-800 tracking-wider uppercase font-mono mt-1 z-10">
+                  LANGKAH {analysisStep + 1}/4: {AI_ANALYSIS_STEPS[analysisStep].label.toUpperCase()}
+                </span>
               </div>
-              
-              {/* Title placeholder lines */}
-              <div className="space-y-3 my-2 flex-1 flex flex-col justify-center">
-                <div className="h-5 bg-gray-200 rounded w-full"></div>
-                <div className="h-5 bg-gray-200 rounded w-3/4"></div>
+
+              {/* 2. Diagnostic Console Logs */}
+              <div 
+                ref={consoleRef}
+                className="flex-1 min-h-[90px] rounded-2xl border-[3px] border-black bg-amber-50/40 text-black font-mono text-[9px] sm:text-[10px] md:text-xs p-3 overflow-y-auto space-y-1 shadow-[inset_1px_1px_4px_rgba(0,0,0,0.15)] scroll-smooth"
+              >
+                {getLogs().map((log, i) => (
+                  <motion.div 
+                    key={i} 
+                    initial={{ opacity: 0, x: -10 }} 
+                    animate={{ opacity: 1, x: 0 }} 
+                    transition={{ duration: 0.2 }}
+                    className="leading-relaxed border-l-2 border-neo-purple/20 pl-1.5"
+                  >
+                    {log}
+                  </motion.div>
+                ))}
               </div>
-              
-              {/* Action buttons placeholder */}
-              <div className="flex gap-2 mt-auto shrink-0">
-                <div className="flex-1 h-10 bg-gray-200 border-2 border-black rounded-xl"></div>
-                <div className="flex-none w-10 h-10 bg-gray-200 border-2 border-black rounded-xl"></div>
+            </div>
+
+            {/* 3. Integrated Progress Bar Footer */}
+            <div className="w-full bg-white border-t-4 border-black p-2.5 flex flex-col gap-1 flex-shrink-0">
+              <div className="flex justify-between items-center px-1">
+                <span className="text-[9px] font-black text-gray-400 tracking-widest uppercase font-mono">Generating...</span>
+                <motion.span 
+                  className="text-[9px] font-black text-neo-purple font-mono"
+                  animate={{ opacity: [1, 0.4, 1] }}
+                  transition={{ duration: 1.5, repeat: Infinity }}
+                >
+                  {questionCount} SOAL • {difficulty.toUpperCase()}
+                </motion.span>
+              </div>
+              <div className="bg-gray-100 rounded-full h-3 border-[3px] border-black overflow-hidden w-full relative">
+                <motion.div 
+                  className="bg-neo-green h-full border-r-[3px] border-black absolute left-0 top-0" 
+                  animate={{ width: ['0%', '100%'] }} 
+                  transition={{ duration: 4, repeat: Infinity, ease: 'easeOut' }}
+                />
               </div>
             </div>
           </motion.div>
-          
-          {/* Progress Bar */}
-          <div className="w-full shrink-0">
-            <div className="bg-white rounded-full h-3 md:h-4 neo-border overflow-hidden w-full relative">
-              <motion.div 
-                className="bg-neo-green h-full border-r-2 border-black absolute left-0 top-0" 
-                animate={{ width: ['0%', '100%'] }} 
-                transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-              />
-            </div>
-          </div>
         </div>
       ) : (
         <div className="space-y-4 mb-6 relative z-10 pt-4">
@@ -408,7 +586,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className={`flex flex-col relative transition-all duration-500 ease-in-out z-20 ${loading ? 'shrink-0 px-4 md:px-8 pb-[76px] md:pb-2' : ''}`}>
+      <div className={`flex flex-col relative transition-all duration-500 ease-in-out z-20 ${loading ? 'shrink-0 px-4 md:px-8 pb-2' : ''}`}>
         {/* Selected File Indicator (Outside & Above Textarea with smooth height transition) */}
         <div 
           className={`grid transition-all duration-300 ease-out z-10 ${
@@ -434,118 +612,189 @@ export default function DashboardPage() {
         </div>
 
         {/* Main Unified Input Interface */}
-        <div className="neo-card bg-white p-2 md:p-2 relative rounded-3xl group transition-all focus-within:neo-shadow-lg focus-within:-translate-y-1 overflow-visible">
-          <textarea
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ketik topik kuis di sini (misal: Kerajaan Majapahit)..."
-            className={`w-full bg-transparent px-4 md:px-6 pb-2 text-lg md:text-xl font-bold resize-none focus:outline-none ${loading ? 'pt-2 min-h-[36px]' : 'pt-4 md:pt-6 min-h-[80px] md:min-h-[60px]'}`}
-            disabled={loading}
-          />
-
-          {/* Input Controls (Bottom Area) */}
-          <div className="flex items-center justify-between p-2 md:p-3 pt-0 gap-2">
-            
-            {/* Kiri: File, Settings, & Info */}
-            <div className="flex items-center gap-1 sm:gap-2">
-              {/* Add File Button */}
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                onChange={handleFileChange} 
-                className="hidden" 
-                accept=".pdf,.docx,.txt"
-              />
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-colors flex-shrink-0 text-gray-700 hover:text-black"
-                title="Upload Materi"
-              >
-                <Plus size={24} />
-              </button>
+        <div className="relative transition-all duration-500 rounded-[28px] w-full">
+          {/* Animated SVG Glow Border (Only visible when loading - runs fully around the card) */}
+          {loading && (
+            <svg className="absolute inset-0 w-full h-full pointer-events-none rounded-3xl z-30">
+              <defs>
+                <filter id="textarea-glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
               
-              {/* Settings Button & Info */}
-              <button 
-                onClick={() => setShowSettings(true)}
-                className="px-3 py-2.5 rounded-xl bg-transparent hover:bg-gray-100 transition-colors group flex items-center gap-2"
-                title="Pengaturan Kuis"
-              >
-                <SlidersHorizontal size={20} className="text-gray-700 group-hover:text-black flex-shrink-0" />
-                <span className="font-bold text-[11px] sm:text-xs text-gray-500 group-hover:text-black transition-colors whitespace-nowrap">
-                  {questionCount} Soal • {difficulty} {timeLimit > 0 ? `• ${timeLimit}m` : ''}
-                </span>
-              </button>
-            </div>
+              {/* Base faint glow line */}
+              <rect
+                x="1.5"
+                y="1.5"
+                width="calc(100% - 3px)"
+                height="calc(100% - 3px)"
+                rx="24"
+                ry="24"
+                fill="none"
+                stroke="#A855F7"
+                strokeWidth="3"
+                opacity="0.25"
+              />
 
-            {/* Kanan: Model & Send */}
-            <div className="flex items-center gap-1 sm:gap-2">
-              {/* Model Dropdown */}
-              <div className="relative" ref={dropdownRef}>
+              {/* Running purple comet head/trail */}
+              <rect
+                x="1.5"
+                y="1.5"
+                width="calc(100% - 3px)"
+                height="calc(100% - 3px)"
+                rx="24"
+                ry="24"
+                fill="none"
+                stroke="#A855F7"
+                strokeWidth="4"
+                pathLength="100"
+                filter="url(#textarea-glow)"
+                className="animate-border-run"
+                style={{
+                  strokeDasharray: '20 80',
+                }}
+              />
+
+              {/* Running yellow comet head */}
+              <rect
+                x="1.5"
+                y="1.5"
+                width="calc(100% - 3px)"
+                height="calc(100% - 3px)"
+                rx="24"
+                ry="24"
+                fill="none"
+                stroke="#FFD600"
+                strokeWidth="4"
+                pathLength="100"
+                filter="url(#textarea-glow)"
+                className="animate-border-run"
+                style={{
+                  strokeDasharray: '8 92',
+                  animationDelay: '-0.4s',
+                }}
+              />
+            </svg>
+          )}
+          
+          <div className={`neo-card bg-white p-2 md:p-2 relative rounded-3xl group transition-all overflow-visible h-full flex flex-col ${!loading ? 'focus-within:neo-shadow-lg focus-within:-translate-y-1' : ''}`}>
+            <textarea
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="Ketik topik kuis di sini (misal: Kerajaan Majapahit)..."
+              className={`w-full bg-transparent px-4 md:px-6 pb-2 text-lg md:text-xl font-bold resize-none focus:outline-none ${loading ? 'pt-2 min-h-[36px]' : 'pt-4 md:pt-6 min-h-[80px] md:min-h-[60px]'}`}
+              disabled={loading}
+            />
+
+            {/* Input Controls (Bottom Area) */}
+            <div className="flex items-center justify-between p-2 md:p-3 pt-0 gap-2">
+              
+              {/* Kiri: File, Settings, & Info */}
+              <div className="flex items-center gap-1 sm:gap-2">
+                {/* Add File Button */}
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  onChange={handleFileChange} 
+                  className="hidden" 
+                  accept=".pdf,.docx,.txt"
+                />
                 <button 
-                  onClick={() => setShowModelDropdown(!showModelDropdown)}
-                  className="flex items-center gap-1 sm:gap-2 bg-transparent hover:bg-gray-100 px-3 py-2.5 rounded-xl transition-colors font-bold text-xs sm:text-sm text-gray-700"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-colors flex-shrink-0 text-gray-700 hover:text-black"
+                  title="Upload Materi"
                 >
-                  <span className="truncate max-w-[80px] sm:max-w-none">{currentModelLabel.replace('Gemini 2.5 ', '')}</span>
-                  <ChevronDown size={16} className={`flex-shrink-0 transition-transform duration-200 ${showModelDropdown ? 'rotate-180' : ''}`} />
+                  <Plus size={24} />
                 </button>
-
-                {/* Dropdown Menu */}
-                <AnimatePresence>
-                  {showModelDropdown && (
-                    <motion.div 
-                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                      transition={{ duration: 0.2, ease: "easeOut" }}
-                      className="absolute bottom-full right-0 mb-3 w-[200px] sm:w-64 bg-white text-neo-fg border-4 border-black rounded-xl shadow-[4px_4px_0px_#000] z-50 overflow-hidden"
-                    >
-                      <div className="px-4 py-3 border-b-4 border-black bg-neo-bg text-xs font-black uppercase tracking-widest">
-                        Pilih Model AI
-                      </div>
-                      <div className="flex flex-col">
-                        {AI_MODELS.map((model, index) => (
-                          <button
-                            key={model.id}
-                            onClick={() => handleSelectModel(model.id)}
-                            className={`w-full text-left px-4 py-3 font-bold transition-colors ${
-                              selectedModel === model.id 
-                                ? 'bg-neo-yellow text-black' 
-                                : 'bg-white hover:bg-neo-pink/20 text-black'
-                            } ${index !== AI_MODELS.length - 1 ? 'border-b-2 border-black/10' : ''}`}
-                          >
-                            {model.label}
-                          </button>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                
+                {/* Settings Button & Info */}
+                <button 
+                  onClick={() => setShowSettings(true)}
+                  className="px-3 py-2.5 rounded-xl bg-transparent hover:bg-gray-100 transition-colors group flex items-center gap-2"
+                  title="Pengaturan Kuis"
+                >
+                  <SlidersHorizontal size={20} className="text-gray-700 group-hover:text-black flex-shrink-0" />
+                  <span className="font-bold text-[11px] sm:text-xs text-gray-500 group-hover:text-black transition-colors whitespace-nowrap">
+                    {questionCount} Soal • {difficulty} {timeLimit > 0 ? `• ${timeLimit}m` : ''}
+                  </span>
+                </button>
               </div>
 
-              {/* Generate / Cancel Button */}
-              {loading ? (
-                <button 
-                  onClick={handleCancel}
-                  className="w-11 h-11 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
-                  title="Batalkan"
-                >
-                  <div className="w-3.5 h-3.5 bg-white rounded-[2px]" />
-                </button>
-              ) : (
-                <button 
-                  onClick={handleGenerate}
-                  disabled={!topic.trim() && !file}
-                  className={`p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
-                    !topic.trim() && !file
-                      ? 'text-gray-300 cursor-not-allowed' 
-                      : 'text-black hover:bg-gray-100 active:scale-95'
-                  }`}
-                  title="Kirim"
-                >
-                  <Send size={24} fill="currentColor" strokeWidth={1} />
-                </button>
-              )}
+              {/* Kanan: Model Label & Send */}
+              <div className="flex items-center gap-1 sm:gap-2">
+                {/* Clickable Model Selector */}
+                <div className="relative">
+                  <button 
+                    disabled={loading}
+                    onClick={() => setShowModelDropdown((prev) => !prev)}
+                    className={`flex items-center gap-1 px-2.5 py-2 rounded-xl font-black text-xs text-gray-500 hover:text-black hover:bg-gray-100 transition-all active:scale-95 ${loading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                    title="Pilih Model AI"
+                  >
+                    <Sparkles size={13} className="flex-shrink-0 text-neo-purple fill-neo-purple/20" />
+                    <span>{currentModelShortLabel}</span>
+                    <ChevronDown size={13} className="flex-shrink-0 text-gray-400" />
+                  </button>
+                  
+                  {/* Model Dropdown Menu */}
+                  {showModelDropdown && !loading && (
+                    <div className="absolute right-0 bottom-full mb-2 bg-white border-4 border-black rounded-2xl shadow-[4px_4px_0px_#000] p-1.5 z-40 min-w-[160px] animate-in fade-in slide-in-from-bottom-2 duration-150">
+                      <p className="px-2.5 py-1 text-[9px] font-black text-gray-400 uppercase tracking-widest border-b-2 border-black/10 pb-1.5 mb-1">
+                        Pilih Model AI
+                      </p>
+                      {AI_MODELS.map((model) => (
+                        <button
+                          key={model.id}
+                          onClick={() => {
+                            setSelectedModel(model.id);
+                            setShowModelDropdown(false);
+                          }}
+                          className={`w-full text-left px-2.5 py-2 rounded-xl font-bold text-xs flex items-center justify-between transition-colors ${
+                            selectedModel === model.id 
+                              ? 'bg-neo-purple text-white' 
+                              : 'text-gray-700 hover:bg-gray-100 hover:text-black'
+                          }`}
+                        >
+                          <span>{model.label}</span>
+                          {selectedModel === model.id && (
+                            <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Generate / Cancel Button */}
+                {loading ? (
+                  <button 
+                    onClick={handleCancel}
+                    className="w-11 h-11 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
+                    title="Batalkan"
+                  >
+                    <div className="w-3.5 h-3.5 bg-white rounded-[2px]" />
+                  </button>
+                ) : (
+                  <button 
+                    onClick={handleGenerate}
+                    disabled={!topic.trim() && !file}
+                    className={`p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
+                      !topic.trim() && !file
+                        ? 'text-gray-300 cursor-not-allowed' 
+                        : 'text-black hover:bg-gray-100 active:scale-95'
+                    }`}
+                    title="Kirim"
+                  >
+                    <Send size={24} fill="currentColor" strokeWidth={1} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

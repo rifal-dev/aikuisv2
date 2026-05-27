@@ -240,7 +240,7 @@ export default function Home() {
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               { bg: 'bg-neo-purple text-white', icon: <Upload size={32} className="text-neo-purple" strokeWidth={3} />, iconBg: 'rotate-3', title: 'Upload Materi', desc: 'Punya rangkuman atau catatan dalam bentuk PDF, Word, atau TXT? Tinggal upload, AI yang baca dan buatin soalnya.', descColor: 'text-white/90' },
-              { bg: 'bg-neo-yellow', icon: <Bot size={32} className="text-neo-yellow" strokeWidth={3} />, iconBg: '-rotate-3', title: 'Pilih Model AI', desc: 'Mau pakai Gemini Flash yang cepat atau Gemini Pro yang lebih detail? Tinggal pilih sesuai selera.', descColor: 'text-gray-800' },
+              { bg: 'bg-neo-yellow', icon: <Bot size={32} className="text-neo-yellow" strokeWidth={3} />, iconBg: '-rotate-3', title: 'Powered by AI', desc: 'Ditenagai oleh Gemini 2.5 Flash dari Google — cepat, akurat, dan siap bikin soal berkualitas dalam hitungan detik.', descColor: 'text-gray-800' },
               { bg: 'bg-neo-pink text-white', icon: <BookOpen size={32} className="text-neo-pink" strokeWidth={3} />, iconBg: 'rotate-6', title: 'Simpan & Koleksi', desc: 'Kuis yang udah kamu bikin tersimpan rapi di Library. Bisa dimainkan ulang kapan aja kamu mau.', descColor: 'text-white/90' },
               { bg: 'bg-neo-green', icon: <Target size={32} className="text-neo-green" strokeWidth={3} />, iconBg: '-rotate-6', title: 'Lacak Progres', desc: 'Lihat skor kamu, berapa kuis yang udah dibuat, dan seberapa jauh perkembangan belajar kamu.', descColor: 'text-gray-800' },
             ].map((card, i) => (
