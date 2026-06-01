@@ -40,12 +40,12 @@ export default function QuizExecutionPage() {
   const [loading, setLoading] = useState(true);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(() => {
     if (typeof window === 'undefined') return 0;
-    const saved = sessionStorage.getItem(`quiz_index_${id}`);
+    const saved = localStorage.getItem(`quiz_index_${id}`);
     return saved ? parseInt(saved, 10) : 0;
   });
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>(() => {
     if (typeof window === 'undefined') return {};
-    const saved = sessionStorage.getItem(`quiz_answers_${id}`);
+    const saved = localStorage.getItem(`quiz_answers_${id}`);
     return saved ? JSON.parse(saved) : {};
   });
   const [isFinished, setIsFinished] = useState(false);
@@ -55,14 +55,14 @@ export default function QuizExecutionPage() {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const hasAutoSubmitted = useRef(false);
 
-  // Persist answers to sessionStorage whenever they change
+  // Persist answers to localStorage whenever they change
   useEffect(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(selectedAnswers));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(selectedAnswers));
   }, [selectedAnswers, STORAGE_KEY]);
 
   // Persist current index
   useEffect(() => {
-    sessionStorage.setItem(STORAGE_IDX_KEY, String(currentQuestionIndex));
+    localStorage.setItem(STORAGE_IDX_KEY, String(currentQuestionIndex));
   }, [currentQuestionIndex, STORAGE_IDX_KEY]);
 
   // ── Timer Logic ──────────────────────────────────────────────────────────────
@@ -77,8 +77,8 @@ export default function QuizExecutionPage() {
       return;
     }
 
-    // Restore from sessionStorage if available
-    const saved = sessionStorage.getItem(STORAGE_TIMER_KEY);
+    // Restore from localStorage if available
+    const saved = localStorage.getItem(STORAGE_TIMER_KEY);
     if (saved) {
       const remaining = parseInt(saved, 10);
       setTimeRemaining(remaining > 0 ? remaining : 0);
@@ -95,7 +95,7 @@ export default function QuizExecutionPage() {
       setTimeRemaining((prev) => {
         if (prev === null) return null;
         const next = prev - 1;
-        sessionStorage.setItem(STORAGE_TIMER_KEY, String(next));
+        localStorage.setItem(STORAGE_TIMER_KEY, String(next));
         return next;
       });
     }, 1000);
@@ -161,9 +161,9 @@ export default function QuizExecutionPage() {
         highestScore: score,
         playCount: increment(1),
       });
-      sessionStorage.removeItem(STORAGE_KEY);
-      sessionStorage.removeItem(STORAGE_IDX_KEY);
-      sessionStorage.removeItem(`quiz_timer_${id}`);
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_IDX_KEY);
+      localStorage.removeItem(`quiz_timer_${id}`);
     } catch (e) {
       console.error('Failed to save score:', e);
     } finally {

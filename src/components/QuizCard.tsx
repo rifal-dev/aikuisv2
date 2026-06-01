@@ -2,7 +2,7 @@
 
 import { Play, FileText, ScanSearch, MessageSquare, Download, Loader2, Share2 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { generateQuizPDF } from '@/lib/pdf-generator';
@@ -22,6 +22,16 @@ interface QuizCardProps {
 export default function QuizCard({ id, topic, questionCount, difficulty, method = 'prompt', highestScore, playCount }: QuizCardProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const { error: showError, success: showSuccess, info: showInfo } = useToast();
+  const [savedIndex, setSavedIndex] = useState(0);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+    const idx = localStorage.getItem(`quiz_index_${id}`);
+    if (idx) {
+      setSavedIndex(parseInt(idx, 10));
+    }
+  }, [id]);
 
   const handleDownload = async () => {
     try {
@@ -105,10 +115,14 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
           <Link
             href={`/dashboard/quiz/${id}`}
             className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-2 border-black rounded-xl py-2 px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
-            title={highestScore !== undefined ? "Ulangi Kuis" : "Mainkan Kuis"}
+            title={highestScore !== undefined ? "Ulangi Kuis" : (isMounted && savedIndex > 0 ? "Lanjutkan Kuis" : "Mainkan Kuis")}
           >
             {highestScore !== undefined ? (
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+            ) : (isMounted && savedIndex > 0) ? (
+              <span className="flex items-center gap-1.5 font-black uppercase tracking-wide text-sm">
+                <Play size={18} fill="currentColor" /> Lanjutkan
+              </span>
             ) : (
               <span className="flex items-center gap-1.5 font-black uppercase tracking-wide text-sm">
                 <Play size={18} fill="currentColor" /> Mainkan
