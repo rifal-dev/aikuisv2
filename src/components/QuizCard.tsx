@@ -111,10 +111,10 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
         </h3>
 
         {/* Actions */}
-        <div className="flex gap-2 mt-auto">
+        <div className="flex flex-wrap gap-2 mt-auto">
           <Link
             href={`/dashboard/quiz/${id}`}
-            className="flex-1 bg-neo-yellow hover:bg-yellow-300 border-2 border-black rounded-xl py-2 px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
+            className="w-full bg-neo-yellow hover:bg-yellow-300 border-2 border-black rounded-xl py-2 px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
             title={highestScore !== undefined ? "Ulangi Kuis" : (isMounted && savedIndex > 0 ? "Lanjutkan Kuis" : "Mainkan Kuis")}
           >
             {highestScore !== undefined ? (
@@ -133,7 +133,7 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
           {highestScore !== undefined && (
             <Link
               href={`/dashboard/quiz/${id}/review`}
-              className="flex-none bg-neo-blue text-white hover:bg-blue-600 border-2 border-black rounded-xl p-2 sm:px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center"
+              className="flex-1 bg-neo-blue text-white hover:bg-blue-600 border-2 border-black rounded-xl p-2 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center"
               title="Review Kunci Jawaban & Penjelasan"
             >
               <ScanSearch size={20} />
@@ -143,7 +143,7 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
           <button
             onClick={handleDownload}
             disabled={isDownloading}
-            className="flex-none bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-2 sm:px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
+            className="flex-1 bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-2 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
             title="Unduh Kuis PDF"
           >
             {isDownloading ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
@@ -151,7 +151,7 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
 
           <button
             onClick={handleShare}
-            className="flex-none bg-neo-pink hover:bg-pink-400 text-white border-2 border-black rounded-xl p-2 sm:px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center"
+            className="flex-1 bg-neo-pink hover:bg-pink-400 text-white border-2 border-black rounded-xl p-2 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center"
             title="Bagikan Kuis"
           >
             <Share2 size={20} />

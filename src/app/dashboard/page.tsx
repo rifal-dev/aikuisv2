@@ -781,10 +781,10 @@ export default function DashboardPage() {
             />
 
             {/* Input Controls (Bottom Area) */}
-            <div className="flex items-center justify-between p-2 md:p-3 pt-0 gap-2">
+            <div className="flex flex-wrap items-center justify-between p-2 md:p-3 pt-0 gap-1">
               
               {/* Kiri: File, Settings, & Info */}
-              <div className="flex items-center gap-1 sm:gap-2">
+              <div className="flex items-center gap-1 min-w-0 flex-shrink">
                 {/* Add File Button */}
                 <input 
                   type="file" 
@@ -795,38 +795,38 @@ export default function DashboardPage() {
                 />
                 <button 
                   onClick={() => fileInputRef.current?.click()}
-                  className="p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-colors flex-shrink-0 text-gray-700 hover:text-black"
+                  className="p-2 sm:p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-colors flex-shrink-0 text-gray-700 hover:text-black"
                   title="Upload Materi"
                 >
-                  <Plus size={24} />
+                  <Plus size={20} className="sm:w-6 sm:h-6" />
                 </button>
                 
                 {/* Settings Button & Info */}
                 <button 
                   onClick={() => setShowSettings(true)}
-                  className="px-3 py-2.5 rounded-xl bg-transparent hover:bg-gray-100 transition-colors group flex items-center gap-2"
+                  className="px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-transparent hover:bg-gray-100 transition-colors group flex items-center gap-1 sm:gap-2 min-w-0"
                   title="Pengaturan Kuis"
                 >
-                  <SlidersHorizontal size={20} className="text-gray-700 group-hover:text-black flex-shrink-0" />
-                  <span className="font-bold text-[11px] sm:text-xs text-gray-500 group-hover:text-black transition-colors whitespace-nowrap">
+                  <SlidersHorizontal size={18} className="sm:w-5 sm:h-5 text-gray-700 group-hover:text-black flex-shrink-0" />
+                  <span className="font-bold text-[10px] sm:text-xs text-gray-500 group-hover:text-black transition-colors whitespace-nowrap truncate">
                     {questionCount} Soal • {difficulty} {timeLimit > 0 ? `• ${timeLimit}m` : ''}
                   </span>
                 </button>
               </div>
 
               {/* Kanan: Model Label & Send */}
-              <div className="flex items-center gap-1 sm:gap-2">
+              <div className="flex items-center gap-1 flex-shrink-0">
                 {/* Clickable Model Selector */}
                 <div className="relative">
                   <button 
                     disabled={loading}
                     onClick={() => setShowModelDropdown((prev) => !prev)}
-                    className={`flex items-center gap-1 px-2.5 py-2 rounded-xl font-black text-xs text-gray-500 hover:text-black hover:bg-gray-100 transition-all active:scale-95 ${loading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                    className={`flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl font-black text-[10px] sm:text-xs text-gray-500 hover:text-black hover:bg-gray-100 transition-all active:scale-95 ${loading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
                     title="Pilih Model AI"
                   >
-                    <Sparkles size={13} className="flex-shrink-0 text-neo-purple fill-neo-purple/20" />
-                    <span>{currentModelShortLabel}</span>
-                    <ChevronDown size={13} className="flex-shrink-0 text-gray-400" />
+                    <Sparkles size={12} className="sm:w-[13px] sm:h-[13px] flex-shrink-0 text-neo-purple fill-neo-purple/20" />
+                    <span className="hidden sm:inline">{currentModelShortLabel}</span>
+                    <ChevronDown size={12} className="sm:w-[13px] sm:h-[13px] flex-shrink-0 text-gray-400" />
                   </button>
                   
                   {/* Model Dropdown Menu */}
@@ -864,23 +864,23 @@ export default function DashboardPage() {
                 {loading ? (
                   <button 
                     onClick={handleCancel}
-                    className="w-11 h-11 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
+                    className="w-9 h-9 sm:w-11 sm:h-11 bg-neutral-900 hover:bg-neutral-800 text-white rounded-full flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
                     title="Batalkan"
                   >
-                    <div className="w-3.5 h-3.5 bg-white rounded-[2px]" />
+                    <div className="w-3 h-3 sm:w-3.5 sm:h-3.5 bg-white rounded-[2px]" />
                   </button>
                 ) : (
                   <button 
                     onClick={handleGenerate}
                     disabled={!topic.trim() && !file}
-                    className={`p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
+                    className={`p-2 sm:p-2.5 rounded-full transition-all flex items-center justify-center flex-shrink-0 ${
                       !topic.trim() && !file
                         ? 'text-gray-300 cursor-not-allowed' 
                         : 'text-black hover:bg-gray-100 active:scale-95'
                     }`}
                     title="Kirim"
                   >
-                    <Send size={24} fill="currentColor" strokeWidth={1} />
+                    <Send size={20} className="sm:w-6 sm:h-6" fill="currentColor" strokeWidth={1} />
                   </button>
                 )}
               </div>
