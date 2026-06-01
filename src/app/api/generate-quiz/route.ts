@@ -8,7 +8,11 @@ const MAX_TEXT_CHARS = 50000;
 
 // ─── Prompt Builder ──────────────────────────────────────────────────────────
 
-function buildPromptFromTopic(topic: string, questionCount: number, difficulty: string): string {
+function buildPromptFromTopic(topic: string, questionCount: number, difficulty: string, previousQuestions: string[] = []): string {
+  const previousQuestionsText = previousQuestions.length > 0 
+    ? `\n\nPERINGATAN PENTING ANTI-DUPLIKASI:\nBerikut adalah daftar pertanyaan yang SUDAH ADA sebelumnya. JANGAN MEMBUAT PERTANYAAN YANG MIRIP dengan daftar ini. Cari sudut pandang, topik, atau konsep lain yang belum ditanyakan:\n${previousQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`
+    : '';
+
   return `
 Kamu adalah seorang guru dan pembuat soal kuis akademik yang sangat profesional.
 Tugasmu adalah membuat kuis pilihan ganda yang akurat dan berbobot berdasarkan topik yang diminta.
@@ -37,12 +41,16 @@ Format output HARUS berupa JSON objek tunggal yang ketat:
       "question": "Pertanyaan lengkap. Jika ada kode, tulis seperti ini:\\n\\n\`\`\`javascript\\nconsole.log('hello');\\n\`\`\`\\n\\nApa outputnya?",
       "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
       "correctAnswer": "A. Pilihan 1",
-      "explanation": "Penjelasan detail mengapa A benar dan yang lain salah."
+      "explanation": "Penjelasan singkat (maksimal 2 kalimat) mengapa A benar."
     }
   ]
 }
 
-Jangan berikan teks tambahan apapun selain JSON tersebut. Pastikan JSON valid.
+ATURAN PENJELASAN:
+- Field "explanation" WAJIB singkat dan padat, MAKSIMAL 2 kalimat saja.
+- Fokus pada alasan mengapa jawaban benar, tidak perlu menjelaskan semua pilihan salah.
+
+Jangan berikan teks tambahan apapun selain JSON tersebut. Pastikan JSON valid.${previousQuestionsText}
   `.trim();
 }
 
@@ -50,7 +58,8 @@ function buildPromptFromDocument(
   docText: string,
   fileName: string,
   questionCount: number,
-  difficulty: string
+  difficulty: string,
+  previousQuestions: string[] = []
 ): string {
   // Deteksi otomatis jenis dokumen berdasarkan konten
   const lowerText = docText.toLowerCase();
@@ -114,10 +123,15 @@ Format output HARUS berupa JSON objek tunggal yang ketat. JANGAN tambahkan teks 
       "question": "Pertanyaan lengkap. Jika ada kode, gunakan markdown:\\n\\n\`\`\`javascript\\nlet a = 1;\\n\`\`\`",
       "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
       "correctAnswer": "A. Pilihan 1",
-      "explanation": "Penjelasan mengapa ini benar, merujuk pada isi dokumen."
+      "explanation": "Penjelasan singkat (maksimal 2 kalimat) mengapa ini benar."
     }
   ]
 }
+
+ATURAN PENJELASAN:
+- Field "explanation" WAJIB singkat dan padat, MAKSIMAL 2 kalimat saja.
+- Fokus pada alasan mengapa jawaban benar berdasarkan isi dokumen.
+${previousQuestions.length > 0 ? `\nPERINGATAN PENTING ANTI-DUPLIKASI:\nBerikut adalah daftar pertanyaan yang SUDAH DIBUAT sebelumnya. JANGAN membuat pertanyaan yang materinya mirip dengan daftar ini. Gali informasi lain dari teks:\n${previousQuestions.map((q, i) => `- ${q}`).join('\n')}` : ''}
   `.trim();
 }
 
@@ -125,7 +139,7 @@ Format output HARUS berupa JSON objek tunggal yang ketat. JANGAN tambahkan teks 
 
 async function parseDocument(buffer: Buffer, fileName: string): Promise<string> {
   if (typeof global !== 'undefined' && typeof (global as any).DOMMatrix === 'undefined') {
-    (global as any).DOMMatrix = class DOMMatrix { constructor() {} };
+    (global as any).DOMMatrix = class DOMMatrix { constructor() { } };
   }
 
   const ext = fileName.split('.').pop()?.toLowerCase();
@@ -136,8 +150,8 @@ async function parseDocument(buffer: Buffer, fileName: string): Promise<string> 
 
   if (ext === 'pdf') {
     const pdfParseModule = require('pdf-parse');
-    let pdfParseFunc = typeof pdfParseModule === 'function' ? pdfParseModule : 
-                       (pdfParseModule.default || pdfParseModule.PDFParse);
+    let pdfParseFunc = typeof pdfParseModule === 'function' ? pdfParseModule :
+      (pdfParseModule.default || pdfParseModule.PDFParse);
 
     if (typeof pdfParseFunc !== 'function') {
       throw new Error(`Gagal memuat parser PDF. Module tipe: ${typeof pdfParseModule}`);
@@ -229,8 +243,9 @@ function extractJsonFromAI(responseText: string): any {
 }
 
 /**
- * Generate quiz with auto-retry. Uses Gemini JSON mode for reliable output.
- * Retries up to maxRetries times on failure.
+ * Generate quiz with auto-retry and exponential backoff.
+ * Uses Gemini JSON mode for reliable output.
+ * Retries up to maxRetries times with increasing delays between attempts.
  */
 async function generateQuizWithRetry(
   model: string,
@@ -267,8 +282,19 @@ async function generateQuizWithRetry(
       if (msg.includes('401') || msg.includes('403')) {
         throw err;
       }
+      // Don't retry on model-not-found errors (404)
+      if (msg.includes('404') || msg.includes('NOT_FOUND')) {
+        throw err;
+      }
       console.warn(`[RETRY] Attempt ${attempt + 1} - Error: ${msg.slice(0, 100)}, retrying...`);
       if (attempt === maxRetries) throw err;
+    }
+
+    // Exponential backoff: wait before retrying (2s, 6s, 14s)
+    if (attempt < maxRetries) {
+      const backoffMs = Math.min(2000 * Math.pow(2, attempt) + Math.random() * 1000, 15000);
+      console.log(`[BACKOFF] Waiting ${Math.round(backoffMs)}ms before retry...`);
+      await new Promise(resolve => setTimeout(resolve, backoffMs));
     }
   }
   return { data: null, error: 'AI menghasilkan format yang tidak valid setelah beberapa percobaan.' };
@@ -342,6 +368,13 @@ export async function POST(req: NextRequest) {
       const questionCount = Number(formData.get('questionCount')) || 10;
       const difficulty = (formData.get('difficulty') as string) || 'sedang';
       const model = sanitizeModel(formData.get('model') as string);
+      let previousQuestions: string[] = [];
+      try {
+        const prevQStr = formData.get('previousQuestions') as string;
+        if (prevQStr) previousQuestions = JSON.parse(prevQStr);
+      } catch (e) {
+        console.warn('Gagal memparsing previousQuestions', e);
+      }
 
       if (!file) {
         return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
@@ -370,7 +403,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const prompt = buildPromptFromDocument(docText, file.name, questionCount, difficulty);
+      const prompt = buildPromptFromDocument(docText, file.name, questionCount, difficulty, previousQuestions);
       const result = await generateQuizWithRetry(model, prompt, 0.6);
 
       if (result.data) {
@@ -388,7 +421,7 @@ export async function POST(req: NextRequest) {
 
     // ── Mode: Prompt / Topik ──────────────────────────────────────────────
     const body = await req.json();
-    const { type, topic, questionCount, difficulty, model: rawModel } = body;
+    const { type, topic, questionCount, difficulty, model: rawModel, previousQuestions = [] } = body;
     const model = sanitizeModel(rawModel);
 
     if (type === 'prompt') {
@@ -396,7 +429,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Topik wajib diisi' }, { status: 400 });
       }
 
-      const prompt = buildPromptFromTopic(topic, questionCount || 10, difficulty || 'sedang');
+      const prompt = buildPromptFromTopic(topic, questionCount || 10, difficulty || 'sedang', previousQuestions);
       const result = await generateQuizWithRetry(model, prompt, 0.7);
 
       if (result.data) {
@@ -417,9 +450,9 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     // ── Security: Sanitize error — jangan kirim detail internal ke client ──
     console.error(`[ERROR] Unexpected error | user=${userId} | duration=${Date.now() - requestStart}ms |`, error);
-    
+
     const rawMessage = error instanceof Error ? error.message : '';
-    
+
     // Deteksi error spesifik dari Gemini dan berikan pesan ramah
     if (rawMessage.includes('503') || rawMessage.includes('UNAVAILABLE')) {
       return NextResponse.json({ error: 'Layanan AI sedang sibuk. Coba lagi sebentar ya!' }, { status: 503 });
@@ -427,7 +460,7 @@ export async function POST(req: NextRequest) {
     if (rawMessage.includes('429') || rawMessage.includes('RESOURCE_EXHAUSTED') || rawMessage.includes('quota')) {
       return NextResponse.json({ error: 'Layanan AI sedang ramai. Coba lagi dalam beberapa menit.' }, { status: 429 });
     }
-    
+
     return NextResponse.json(
       { error: 'Terjadi kesalahan saat membuat kuis. Silakan coba lagi.' },
       { status: 500 }

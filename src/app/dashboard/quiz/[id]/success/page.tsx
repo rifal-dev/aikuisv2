@@ -6,7 +6,7 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
-import { Bookmark, Play, CheckCircle2, Loader2, Download } from 'lucide-react';
+import { Bookmark, Play, CheckCircle2, Loader2, Download, Share2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { generateQuizPDF } from '@/lib/pdf-generator';
 
@@ -89,6 +89,15 @@ export default function QuizSuccessPage() {
     } finally {
       setIsDownloading(false);
     }
+  };
+
+  const handleShare = () => {
+    const shareUrl = `${window.location.origin}/share/${id}`;
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      showInfo('🔗 Link kuis berhasil disalin ke clipboard! Bagikan ke temanmu.');
+    }).catch(() => {
+      showError('Gagal menyalin link.');
+    });
   };
 
   if (loading) {
@@ -182,18 +191,28 @@ export default function QuizSuccessPage() {
               </button>
             </div>
 
-            <button 
-              onClick={handleDownload}
-              disabled={isDownloading}
-              className="w-full bg-neo-blue hover:bg-blue-400 text-white border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed uppercase"
-            >
-              {isDownloading ? (
-                <Loader2 className="animate-spin" size={24} />
-              ) : (
-                <Download size={24} />
-              )}
-              Unduh Kuis (PDF)
-            </button>
+            <div className="flex flex-col sm:flex-row gap-4 w-full">
+              <button 
+                onClick={handleDownload}
+                disabled={isDownloading}
+                className="flex-1 bg-neo-blue hover:bg-blue-400 text-white border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed uppercase"
+              >
+                {isDownloading ? (
+                  <Loader2 className="animate-spin" size={24} />
+                ) : (
+                  <Download size={24} />
+                )}
+                Unduh PDF
+              </button>
+
+              <button 
+                onClick={handleShare}
+                className="flex-1 bg-neo-pink hover:bg-pink-400 text-white border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all uppercase"
+              >
+                <Share2 size={24} />
+                Bagikan
+              </button>
+            </div>
           </motion.div>
         </div>
       </div>

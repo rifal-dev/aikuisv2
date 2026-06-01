@@ -1,11 +1,12 @@
 'use client';
 
-import { Play, FileText, ScanSearch, MessageSquare, Download, Loader2 } from 'lucide-react';
+import { Play, FileText, ScanSearch, MessageSquare, Download, Loader2, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { generateQuizPDF } from '@/lib/pdf-generator';
+import { useToast } from '@/lib/toast-context';
 
 interface QuizCardProps {
   id: string;
@@ -20,6 +21,7 @@ interface QuizCardProps {
 
 export default function QuizCard({ id, topic, questionCount, difficulty, method = 'prompt', highestScore, playCount }: QuizCardProps) {
   const [isDownloading, setIsDownloading] = useState(false);
+  const { error: showError, success: showSuccess, info: showInfo } = useToast();
 
   const handleDownload = async () => {
     try {
@@ -37,6 +39,15 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
     } finally {
       setIsDownloading(false);
     }
+  };
+
+  const handleShare = () => {
+    const shareUrl = `${window.location.origin}/share/${id}`;
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      showInfo('🔗 Link berhasil disalin!');
+    }).catch(() => {
+      showError('Gagal menyalin link.');
+    });
   };
 
   // Tentukan warna berdasarkan tingkat kesulitan (sesuai Quiz Settings)
@@ -122,6 +133,14 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
             title="Unduh Kuis PDF"
           >
             {isDownloading ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
+          </button>
+
+          <button
+            onClick={handleShare}
+            className="flex-none bg-neo-pink hover:bg-pink-400 text-white border-2 border-black rounded-xl p-2 sm:px-3 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center"
+            title="Bagikan Kuis"
+          >
+            <Share2 size={20} />
           </button>
         </div>
       </div>

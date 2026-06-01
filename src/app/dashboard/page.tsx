@@ -55,6 +55,9 @@ export default function DashboardPage() {
   const [mounted, setMounted] = useState(false);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [analysisStep, setAnalysisStep] = useState(0);
+
+  // Batch progress state
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 1, questionsReady: 0 });
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const consoleRef = useRef<HTMLDivElement>(null);
@@ -111,7 +114,7 @@ export default function DashboardPage() {
     if (consoleRef.current) {
       consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
     }
-  }, [analysisStep]);
+  }, [analysisStep, batchProgress]);
 
   // Toggle body attribute to hide mobile bottom bar during generation
   useEffect(() => {
@@ -128,6 +131,17 @@ export default function DashboardPage() {
     const time = startTime || '12:43:00';
     const logsList = [];
     
+    // Batch info header
+    if (batchProgress.total > 1) {
+      logsList.push(`[${time}] [SYSTEM] Mode Batch: ${batchProgress.total} batch × maks 10 soal`);
+      if (batchProgress.current > 0) {
+        logsList.push(`[${time}] [SYSTEM] ✅ ${batchProgress.questionsReady} soal berhasil digenerate`);
+      }
+      if (batchProgress.current < batchProgress.total) {
+        logsList.push(`[${time}] [SYSTEM] 🔄 Memproses batch ${batchProgress.current + 1} dari ${batchProgress.total}...`);
+      }
+    }
+
     // Step 0: Membaca materi
     if (analysisStep >= 0) {
       logsList.push(`[${time}] [READER_AI] Menginisialisasi modul analisis materi...`);
@@ -268,54 +282,117 @@ export default function DashboardPage() {
       // Ambil Firebase ID Token untuk autentikasi server
       const idToken = await user.getIdToken();
 
-      let res: Response;
-
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      if (file) {
-        // ── Mode Dokumen ─────────────────────────────────────────────────────
-        showInfo('Membaca dokumen dan mengirim ke AI...');
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('questionCount', String(questionCount));
-        formData.append('difficulty', difficulty);
-        formData.append('model', selectedModel);
+      // ── Batching Logic ──────────────────────────────────────────────────
+      // Pecah request menjadi batch max 10 soal per request
+      const BATCH_SIZE = 10;
+      const totalBatches = Math.ceil(questionCount / BATCH_SIZE);
+      const allQuestions: any[] = [];
+      let quizTitle = '';
 
-        res = await fetch('/api/generate-quiz', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${idToken}` },
-          body: formData,
-          signal: controller.signal,
-        });
-      } else {
-        // ── Mode Prompt / Topik ──────────────────────────────────────────────
-        res = await fetch('/api/generate-quiz', {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ type: 'prompt', topic, questionCount, difficulty, model: selectedModel }),
-          signal: controller.signal,
-        });
+      setBatchProgress({ current: 0, total: totalBatches, questionsReady: 0 });
+
+      for (let batchIdx = 0; batchIdx < totalBatches; batchIdx++) {
+        // Check if user cancelled
+        if (controller.signal.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+
+        const remaining = questionCount - allQuestions.length;
+        const batchCount = Math.min(BATCH_SIZE, remaining);
+
+        setBatchProgress({ current: batchIdx, total: totalBatches, questionsReady: allQuestions.length });
+
+        // Delay antar-batch (kecuali batch pertama) untuk menghindari RPM limit
+        if (batchIdx > 0) {
+          const delayMs = 4000; // 4 detik antar-batch
+          console.log(`[BATCH] Menunggu ${delayMs / 1000}s sebelum batch ${batchIdx + 1}...`);
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
+
+        if (totalBatches > 1) {
+          showInfo(`⏳ Batch ${batchIdx + 1}/${totalBatches}: Generating ${batchCount} soal...`);
+        }
+
+        let res: Response;
+
+        if (file) {
+          // ── Mode Dokumen ─────────────────────────────────────────────────
+          if (batchIdx === 0) showInfo('Membaca dokumen dan mengirim ke AI...');
+          const formData = new FormData();
+          formData.append('file', file);
+          formData.append('questionCount', String(batchCount));
+          formData.append('difficulty', difficulty);
+          formData.append('model', selectedModel);
+          if (allQuestions.length > 0) {
+            formData.append('previousQuestions', JSON.stringify(allQuestions.map(q => q.question)));
+          }
+
+          res = await fetch('/api/generate-quiz', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${idToken}` },
+            body: formData,
+            signal: controller.signal,
+          });
+        } else {
+          // ── Mode Prompt / Topik ──────────────────────────────────────────
+          res = await fetch('/api/generate-quiz', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ 
+              type: 'prompt', 
+              topic, 
+              questionCount: batchCount, 
+              difficulty, 
+              model: selectedModel,
+              previousQuestions: allQuestions.map(q => q.question)
+            }),
+            signal: controller.signal,
+          });
+        }
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          // Jika batch gagal tapi sudah ada soal sebelumnya, lanjut dengan yang ada
+          if (allQuestions.length > 0) {
+            console.warn(`[BATCH] Batch ${batchIdx + 1} gagal tapi sudah ada ${allQuestions.length} soal. Lanjut dengan yang sudah ada.`);
+            showInfo(`⚠️ Batch ${batchIdx + 1} gagal. Melanjutkan dengan ${allQuestions.length} soal yang sudah berhasil.`);
+            break;
+          }
+          throw new Error(data.error || 'Gagal membuat kuis dari server');
+        }
+
+        const batchResult = data.data;
+        if (batchResult?.questions) {
+          allQuestions.push(...batchResult.questions);
+        }
+        // Ambil judul dari batch pertama
+        if (batchIdx === 0 && batchResult?.title) {
+          quizTitle = batchResult.title;
+        }
       }
 
-      const data = await res.json();
-      
       abortControllerRef.current = null;
 
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal membuat kuis dari server');
+      // Validasi minimal ada soal
+      if (allQuestions.length === 0) {
+        throw new Error('AI tidak menghasilkan soal apapun. Coba lagi.');
       }
-      
-      const quizResult = data.data;
 
+      setBatchProgress({ current: totalBatches, total: totalBatches, questionsReady: allQuestions.length });
+
+      // Simpan ke Firestore
       const docRef = await addDoc(collection(db, 'quizzes'), {
-        topic: quizResult.title || (file ? file.name : topic),
+        topic: quizTitle || (file ? file.name : topic),
         originalPrompt: file ? `[Dokumen: ${file.name}]` : topic,
         userId: user.uid,
-        questions: quizResult.questions,
+        questions: allQuestions,
         difficulty,
         timeLimit,
         method: file ? 'document' : 'prompt',
@@ -323,20 +400,21 @@ export default function DashboardPage() {
         createdAt: serverTimestamp(),
       });
 
-      showSuccess('Kuis berhasil digenerate!');
+      showSuccess(`Kuis berhasil! ${allQuestions.length} soal digenerate.`);
       router.push(`/dashboard/quiz/${docRef.id}/success`);
-      
+
     } catch (error: any) {
       if (error.name === 'AbortError') {
         console.log("Quiz generation aborted by user.");
         setLoading(false);
         abortControllerRef.current = null;
+        setBatchProgress({ current: 0, total: 1, questionsReady: 0 });
         return;
       }
 
       console.error("Error generating quiz:", error);
       let errorMessage = error.message || "Terjadi kesalahan tidak terduga.";
-      
+
       // Jika error berupa string JSON dari API (seperti Gemini 503/429 error)
       if (typeof errorMessage === 'string' && (errorMessage.startsWith('{') || errorMessage.includes('high demand') || errorMessage.includes('503') || errorMessage.includes('429') || errorMessage.includes('quota'))) {
         try {
@@ -363,10 +441,11 @@ export default function DashboardPage() {
       } else if (typeof errorMessage === 'object') {
         errorMessage = "Terjadi kesalahan sistem AI. Silakan coba lagi.";
       }
-      
+
       showError(errorMessage);
       setLoading(false);
       abortControllerRef.current = null;
+      setBatchProgress({ current: 0, total: 1, questionsReady: 0 });
     }
   };
 
@@ -560,21 +639,31 @@ export default function DashboardPage() {
             {/* 3. Integrated Progress Bar Footer */}
             <div className="w-full bg-white border-t-4 border-black p-2.5 flex flex-col gap-1 flex-shrink-0">
               <div className="flex justify-between items-center px-1">
-                <span className="text-[9px] font-black text-gray-400 tracking-widest uppercase font-mono">Generating...</span>
+                <span className="text-[9px] font-black text-gray-400 tracking-widest uppercase font-mono">
+                  {batchProgress.total > 1 ? `BATCH ${Math.min(batchProgress.current + 1, batchProgress.total)}/${batchProgress.total}` : 'Generating...'}
+                </span>
                 <motion.span 
                   className="text-[9px] font-black text-neo-purple font-mono"
                   animate={{ opacity: [1, 0.4, 1] }}
                   transition={{ duration: 1.5, repeat: Infinity }}
                 >
-                  {questionCount} SOAL • {difficulty.toUpperCase()}
+                  {batchProgress.total > 1 ? `${batchProgress.questionsReady}/${questionCount} SOAL` : `${questionCount} SOAL`} • {difficulty.toUpperCase()}
                 </motion.span>
               </div>
               <div className="bg-gray-100 rounded-full h-3 border-[3px] border-black overflow-hidden w-full relative">
-                <motion.div 
-                  className="bg-neo-green h-full border-r-[3px] border-black absolute left-0 top-0" 
-                  animate={{ width: ['0%', '100%'] }} 
-                  transition={{ duration: 4, repeat: Infinity, ease: 'easeOut' }}
-                />
+                {batchProgress.total > 1 ? (
+                  <motion.div 
+                    className="bg-neo-green h-full border-r-[3px] border-black absolute left-0 top-0" 
+                    animate={{ width: `${Math.max(5, (batchProgress.questionsReady / questionCount) * 100)}%` }}
+                    transition={{ duration: 0.5, ease: 'easeOut' }}
+                  />
+                ) : (
+                  <motion.div 
+                    className="bg-neo-green h-full border-r-[3px] border-black absolute left-0 top-0" 
+                    animate={{ width: ['0%', '100%'] }} 
+                    transition={{ duration: 4, repeat: Infinity, ease: 'easeOut' }}
+                  />
+                )}
               </div>
             </div>
           </motion.div>

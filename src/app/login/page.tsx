@@ -6,13 +6,15 @@ import { auth } from '@/lib/firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { BrainCircuit, Eye, EyeOff, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, Suspense } from 'react';
 
-export default function LoginPage() {
+function LoginContent() {
   const { loginWithGoogle } = useAuth();
   const { error: showToastError, success: showToastSuccess } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirect = searchParams.get('redirect');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,7 +34,11 @@ export default function LoginPage() {
       const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
 
       showToastSuccess('Berhasil masuk! Selamat belajar 🎉');
-      router.push('/dashboard');
+      if (redirect) {
+        router.push(redirect);
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err: any) {
       console.error('Error logging in with email:', err);
       let errMsg = 'Gagal masuk. Silakan cek kembali email dan password kamu.';
@@ -58,6 +64,11 @@ export default function LoginPage() {
       setLoadingGoogle(true);
       await loginWithGoogle();
       showToastSuccess('Berhasil masuk dengan Google!');
+      if (redirect) {
+        router.push(redirect);
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err) {
       console.error('Google login error:', err);
       showToastError('Gagal masuk dengan Google.');
@@ -157,6 +168,14 @@ export default function LoginPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin text-neo-purple w-12 h-12" /></div>}>
+      <LoginContent />
+    </Suspense>
   );
 }
 
