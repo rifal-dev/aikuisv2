@@ -185,6 +185,7 @@ const ALLOWED_ORIGINS = [
   'https://aikuis-juaravibecoding.web.app',
   'https://aikuis-juaravibecoding.firebaseapp.com',
   'https://aikuis-325181661037.asia-southeast2.run.app',
+  'https://aikuis.vercel.app'
 ];
 
 function sanitizeModel(model: string | undefined): string {
@@ -317,7 +318,8 @@ export async function POST(req: NextRequest) {
 
     // ── Security: CSRF / Origin Check ──────────────────────────────────────
     const origin = req.headers.get('origin') || '';
-    if (origin && !ALLOWED_ORIGINS.some(o => origin.startsWith(o))) {
+    const isVercel = origin.endsWith('.vercel.app') || origin === 'https://aikuis.vercel.app';
+    if (origin && !isVercel && !ALLOWED_ORIGINS.some(o => origin.startsWith(o))) {
       console.warn(`[SECURITY] Blocked request from unauthorized origin: ${origin}`);
       return NextResponse.json(
         { error: 'Akses ditolak.' },
