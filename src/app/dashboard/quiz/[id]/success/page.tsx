@@ -15,7 +15,7 @@ export default function QuizSuccessPage() {
   const id = params.id as string;
   const router = useRouter();
   const { user } = useAuth();
-  const { error: showError, success: showSuccess } = useToast();
+  const { error: showError, success: showSuccess, info: showInfo } = useToast();
   
   const [topic, setTopic] = useState('');
   const [loading, setLoading] = useState(true);

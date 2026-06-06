@@ -6,63 +6,52 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_TEXT_CHARS = 50000;
 
-// ─── Prompt Builder ──────────────────────────────────────────────────────────
+// ─── Map-Reduce Prompt Builder & Chunking ──────────────────────────────────────
 
-function buildPromptFromTopic(topic: string, questionCount: number, difficulty: string, previousQuestions: string[] = []): string {
-  const previousQuestionsText = previousQuestions.length > 0 
-    ? `\n\nPERINGATAN PENTING ANTI-DUPLIKASI:\nBerikut adalah daftar pertanyaan yang SUDAH ADA sebelumnya. JANGAN MEMBUAT PERTANYAAN YANG MIRIP dengan daftar ini. Cari sudut pandang, topik, atau konsep lain yang belum ditanyakan:\n${previousQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`
-    : '';
-
+function buildPromptFromSubTopic(topic: string, subTopic: string, questionCount: number, difficulty: string): string {
   return `
 Kamu adalah seorang guru dan pembuat soal kuis akademik yang sangat profesional.
-Tugasmu adalah membuat kuis pilihan ganda yang akurat dan berbobot berdasarkan topik yang diminta.
+Tugasmu adalah membuat soal pilihan ganda yang akurat dan berbobot.
 
-Topik Permintaan: "${topic}"
+Tema Utama: "${topic}"
+Fokus Sub-topik (EKSKLUSIF): "${subTopic}"
 Jumlah Soal: ${questionCount}
 Tingkat Kesulitan: ${difficulty}
 
-INSTRUKSI KHUSUS BERDASARKAN TOPIK:
-- Jika topik yang diminta bersifat umum (contoh: "materi bahasa indonesia kelas 11", "matematika kelas 11"), kamu harus memilih sub-materi inti dari kurikulum standar materi tersebut secara spesifik dan membuat soal yang menguji pemahaman konsep secara mendalam.
-- Jika topik spesifik (contoh: "Sejarah Kerajaan Majapahit"), buat soal detail terkait sejarah tersebut.
+INSTRUKSI KHUSUS BATCH INI:
+- Kamu HARUS HANYA membuat soal yang berkaitan dengan sub-topik "${subTopic}". 
+- JANGAN menyentuh area materi lain di luar sub-topik tersebut untuk mencegah duplikasi dengan soal di batch lain.
 - Pastikan tingkat kognitif soal disesuaikan dengan tingkat kesulitan "${difficulty}".
+- Jika sub-topik kurang spesifik, buat sedetail mungkin sesuai pemahaman ahli.
 
 ATURAN MUTLAK (WAJIB DIPATUHI):
-1. DILARANG KERAS membuat soal yang merujuk pada "teks di atas", "wacana berikut", "gambar di bawah", atau "puisi tersebut" KECUALI kamu BENAR-BENAR menuliskan teks/wacana/puisi tersebut secara utuh di dalam teks "question".
-2. Jika soal membutuhkan teks bacaan (misalnya soal Bahasa Indonesia/Inggris yang menguji literasi/analisis), tuliskan paragraf atau kutipan teksnya langsung di awal field "question", baru diikuti pertanyaannya.
-3. Semua pilihan jawaban harus logis dan tidak terlalu mudah ditebak (pengecoh harus bagus).
-4. Buatlah judul kuis yang sangat spesifik dan mencerminkan isi soal, JANGAN hanya menyalin topik secara mentah.
-5. Jika soal mengandung potongan kode pemrograman, WAJIB gunakan format Markdown Code Block (misal: \`\`\`javascript ... \`\`\`). Gunakan newline (\\n) yang benar agar kode mudah dibaca.
+1. DILARANG KERAS membuat soal yang merujuk pada "teks di atas", "wacana berikut", atau "gambar di bawah" KECUALI teks tersebut ditulis utuh di dalam "question".
+2.Jika soal membutuhkan teks bacaan (misalnya soal Bahasa Indonesia/Inggris yang menguji literasi/analisis), tuliskan paragraf atau kutipan teksnya langsung di awal field "question", baru diikuti pertanyaannya.
+3. Pilihan jawaban harus logis dan pengecoh harus menantang.
+4. Gunakan format Markdown Code Block jika soal mengandung kode.
+5.Buatlah judul kuis yang sangat spesifik dan mencerminkan isi soal namun dengan judul yang singkat, JANGAN hanya menyalin topik secara mentah.
 
 Format output HARUS berupa JSON objek tunggal yang ketat:
 {
-  "title": "Judul kuis yang akurat dan spesifik (Maksimal 8 kata)",
+  "title": "Judul kuis yang akurat dan spesifik (Maksimal 4 kata)",
   "questions": [
     {
       "question": "Pertanyaan lengkap. Jika ada kode, tulis seperti ini:\\n\\n\`\`\`javascript\\nconsole.log('hello');\\n\`\`\`\\n\\nApa outputnya?",
       "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
       "correctAnswer": "A. Pilihan 1",
-      "explanation": "Penjelasan singkat (maksimal 2 kalimat) mengapa A benar."
+      "explanation": "Penjelasan ringkas (maksimal 2 kalimat)."
     }
   ]
 }
 
-ATURAN PENJELASAN:
-- Field "explanation" WAJIB singkat dan padat, MAKSIMAL 2 kalimat saja.
-- Fokus pada alasan mengapa jawaban benar, tidak perlu menjelaskan semua pilihan salah.
-
-Jangan berikan teks tambahan apapun selain JSON tersebut. Pastikan JSON valid.${previousQuestionsText}
+- Field "explanation" WAJIB singkat dan padat.
+- HANYA output JSON yang valid.
   `.trim();
 }
 
-function buildPromptFromDocument(
-  docText: string,
-  fileName: string,
-  questionCount: number,
-  difficulty: string,
-  previousQuestions: string[] = []
-): string {
+function buildPromptFromChunk(chunkText: string, questionCount: number, difficulty: string): string {
   // Deteksi otomatis jenis dokumen berdasarkan konten
-  const lowerText = docText.toLowerCase();
+  const lowerText = chunkText.toLowerCase();
   const isKisiKisi =
     lowerText.includes('kisi-kisi') ||
     lowerText.includes('kisi kisi') ||
@@ -92,9 +81,9 @@ INSTRUKSI KHUSUS MATERI:
 - Jika butuh kutipan teks sebagai konteks soal, masukkan potongan teks tersebut ke dalam field "question".`;
 
   return `
-Kamu adalah evaluator akademik profesional. Kamu diberikan isi dari dokumen pendidikan berikut:
+Kamu adalah evaluator akademik profesional. Kamu diberikan sebuah potongan spesifik (chunk) dari dokumen pendidikan.
+Fokusmu adalah mengekstrak ilmu dari potongan dokumen ini menjadi soal kuis yang berkualitas.
 
-Nama File: "${fileName}"
 Jumlah Soal yang Diminta: ${questionCount}
 Tingkat Kesulitan: ${difficulty}
 
@@ -103,36 +92,71 @@ ${docTypeInstruction}
 ---
 
 ATURAN UMUM (WAJIB DIPATUHI):
-1. Buat tepat ${questionCount} soal pilihan ganda.
-2. Setiap soal HARUS bisa dijawab berdasarkan isi dokumen di bawah ini.
-3. JANGAN membuat soal dari pengetahuan umum di luar dokumen.
-4. JANGAN membuat pertanyaan "Berdasarkan dokumen di atas..." tanpa menyertakan kutipannya langsung di field "question".
-5. Pilihan jawaban harus masuk akal dan tidak terlalu mudah ditebak.
-6. Buat judul kuis yang spesifik berdasarkan isi dokumen (bukan nama file).
+1. Buat tepat ${questionCount} soal pilihan ganda HANYA dari informasi yang ada dalam teks di bawah ini.
+2. JANGAN membuat soal menggunakan pengetahuan umum di luar teks ini, untuk mencegah duplikasi dengan soal dari bab lainnya.
+3. JANGAN membuat pertanyaan "Berdasarkan dokumen di atas..." tanpa menyertakan konteks kutipannya langsung di field "question".
+4. Pilihan jawaban harus masuk akal dan pengecoh harus menantang.
+5. Gunakan format Markdown Code Block jika soal mengandung kode.
+6. Buatlah judul kuis yang sangat spesifik dan mencerminkan isi soal namun dengan judul yang singkat.
 
-ISI DOKUMEN:
+POTONGAN TEKS DOKUMEN:
 """
-${docText.slice(0, MAX_TEXT_CHARS)}
+${chunkText.slice(0, 50000)}
 """
 
-Format output HARUS berupa JSON objek tunggal yang ketat. JANGAN tambahkan teks apapun di luar JSON:
+Format output HARUS berupa JSON objek tunggal yang ketat:
 {
-  "title": "Judul kuis spesifik berdasarkan isi dokumen (Maksimal 8 kata)",
+  "title": "Judul kuis yang akurat dan spesifik (Maksimal 4 kata)",
   "questions": [
     {
-      "question": "Pertanyaan lengkap. Jika ada kode, gunakan markdown:\\n\\n\`\`\`javascript\\nlet a = 1;\\n\`\`\`",
+      "question": "Pertanyaan lengkap. Jika ada kode, tulis seperti ini:\\n\\n\`\`\`javascript\\nconsole.log('hello');\\n\`\`\`\\n\\nApa outputnya?",
       "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
       "correctAnswer": "A. Pilihan 1",
-      "explanation": "Penjelasan singkat (maksimal 2 kalimat) mengapa ini benar."
+      "explanation": "Penjelasan ringkas (maksimal 2 kalimat)."
     }
   ]
 }
-
-ATURAN PENJELASAN:
-- Field "explanation" WAJIB singkat dan padat, MAKSIMAL 2 kalimat saja.
-- Fokus pada alasan mengapa jawaban benar berdasarkan isi dokumen.
-${previousQuestions.length > 0 ? `\nPERINGATAN PENTING ANTI-DUPLIKASI:\nBerikut adalah daftar pertanyaan yang SUDAH DIBUAT sebelumnya. JANGAN membuat pertanyaan yang materinya mirip dengan daftar ini. Gali informasi lain dari teks:\n${previousQuestions.map((q, i) => `- ${q}`).join('\n')}` : ''}
   `.trim();
+}
+
+function buildConceptMapPrompt(topic: string, numChunks: number): string {
+  return `
+Kamu adalah seorang perancang kurikulum. Tugasmu adalah memecah topik besar menjadi beberapa sub-topik kecil yang spesifik dan tidak saling tumpang tindih.
+
+Topik Besar: "${topic}"
+Jumlah Sub-topik yang dibutuhkan: ${numChunks}
+
+Pecah topik tersebut menjadi tepat ${numChunks} sub-topik yang benar-benar berbeda satu sama lain agar dapat dijadikan batch pembuatan soal tanpa duplikasi.
+Output HARUS berupa JSON array of strings. 
+Contoh output:
+[
+  "Sub-topik spesifik 1",
+  "Sub-topik spesifik 2",
+  "Sub-topik spesifik 3"
+]
+
+HANYA BERIKAN JSON ARRAY, TANPA TEKS LAIN.
+  `.trim();
+}
+
+function splitTextIntoChunks(text: string, numChunks: number): string[] {
+  const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 20);
+  if (paragraphs.length < numChunks) {
+    const chunkSize = Math.ceil(text.length / numChunks);
+    const chunks = [];
+    for (let i = 0; i < numChunks; i++) {
+      chunks.push(text.slice(i * chunkSize, (i + 1) * chunkSize));
+    }
+    return chunks;
+  }
+
+  const chunks: string[] = [];
+  const parasPerChunk = Math.ceil(paragraphs.length / numChunks);
+  for (let i = 0; i < numChunks; i++) {
+    const chunk = paragraphs.slice(i * parasPerChunk, (i + 1) * parasPerChunk).join('\\n\\n');
+    if (chunk) chunks.push(chunk);
+  }
+  return chunks.length > 0 ? chunks : [text];
 }
 
 // ─── Document Parser ──────────────────────────────────────────────────────────
@@ -216,30 +240,29 @@ function sanitizeQuizData(data: any): any {
  */
 function extractJsonFromAI(responseText: string): any {
   // Strategy 1: Try parsing as-is
-  try {
-    return JSON.parse(responseText.trim());
-  } catch { /* continue */ }
+  try { return JSON.parse(responseText.trim()); } catch { }
 
   // Strategy 2: Strip leading/trailing markdown code fences
   const stripped = responseText
     .replace(/^[\s\S]*?```(?:json)?\s*\n?/i, '')
     .replace(/\n?\s*```[\s\S]*$/i, '')
     .trim();
-  try {
-    return JSON.parse(stripped);
-  } catch { /* continue */ }
+  try { return JSON.parse(stripped); } catch { }
 
-  // Strategy 3: Find the first { and last } to extract the JSON object
+  // Strategy 3: Dynamic extraction for Object or Array
   const firstBrace = responseText.indexOf('{');
   const lastBrace = responseText.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    const candidate = responseText.slice(firstBrace, lastBrace + 1);
-    try {
-      return JSON.parse(candidate);
-    } catch { /* continue */ }
+  const firstBracket = responseText.indexOf('[');
+  const lastBracket = responseText.lastIndexOf(']');
+
+  const isObject = firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket);
+
+  if (isObject && lastBrace > firstBrace) {
+    try { return JSON.parse(responseText.slice(firstBrace, lastBrace + 1)); } catch { }
+  } else if (!isObject && firstBracket !== -1 && lastBracket > firstBracket) {
+    try { return JSON.parse(responseText.slice(firstBracket, lastBracket + 1)); } catch { }
   }
 
-  // All strategies failed
   return null;
 }
 
@@ -255,6 +278,7 @@ async function generateQuizWithRetry(
   maxRetries = 2
 ): Promise<{ data: any; error: string | null }> {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    let isHighDemand = false;
     try {
       const response = await ai.models.generateContent({
         model: model,
@@ -268,32 +292,37 @@ async function generateQuizWithRetry(
       const responseText = response.text || '{}';
       const parsed = extractJsonFromAI(responseText);
 
-      if (parsed && parsed.questions && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-        return { data: parsed, error: null };
+      // Support array for concept map, or object for questions
+      if (parsed) {
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return { data: parsed, error: null }; // for concept map
+        } else if (parsed.questions && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          return { data: parsed, error: null }; // for questions
+        }
       }
 
       console.warn(`[RETRY] Attempt ${attempt + 1} - Invalid JSON structure, retrying...`);
     } catch (err: any) {
       const msg = err?.message || '';
-      // Don't retry on rate limit or quota errors
-      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota')) {
+      
+      // Deteksi jika API sedang antrian panjang atau kena limit Free Tier
+      if (msg.includes('503') || msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
+        isHighDemand = true;
+      }
+      
+      // Jangan retry untuk error auth atau model tidak ditemukan
+      if (msg.includes('401') || msg.includes('403') || msg.includes('404') || msg.includes('NOT_FOUND')) {
         throw err;
       }
-      // Don't retry on auth errors
-      if (msg.includes('401') || msg.includes('403')) {
-        throw err;
-      }
-      // Don't retry on model-not-found errors (404)
-      if (msg.includes('404') || msg.includes('NOT_FOUND')) {
-        throw err;
-      }
+      
       console.warn(`[RETRY] Attempt ${attempt + 1} - Error: ${msg.slice(0, 100)}, retrying...`);
       if (attempt === maxRetries) throw err;
     }
 
-    // Exponential backoff: wait before retrying (2s, 6s, 14s)
+    // Exponential backoff: tunggu lebih lama jika server sedang High Demand (Free Tier)
     if (attempt < maxRetries) {
-      const backoffMs = Math.min(2000 * Math.pow(2, attempt) + Math.random() * 1000, 15000);
+      const baseDelay = isHighDemand ? 6000 : 2000; // Mulai dari 6 detik jika High Demand
+      const backoffMs = Math.min(baseDelay * Math.pow(2, attempt) + Math.random() * 1000, 20000);
       console.log(`[BACKOFF] Waiting ${Math.round(backoffMs)}ms before retry...`);
       await new Promise(resolve => setTimeout(resolve, backoffMs));
     }
@@ -360,94 +389,70 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ── Parse Request ──────────────────────────────────────────────────────
+    // ── Phase 1 & 2 Request Parser ──────────────────────────────────────────────
     const contentType = req.headers.get('content-type') || '';
 
-    // ── Mode: Document Upload ─────────────────────────────────────────────
+    // ── Analyze File & Create Chunks (Map Phase) ──
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
       const file = formData.get('file') as File | null;
-      const questionCount = Number(formData.get('questionCount')) || 10;
-      const difficulty = (formData.get('difficulty') as string) || 'sedang';
-      const model = sanitizeModel(formData.get('model') as string);
-      let previousQuestions: string[] = [];
-      try {
-        const prevQStr = formData.get('previousQuestions') as string;
-        if (prevQStr) previousQuestions = JSON.parse(prevQStr);
-      } catch (e) {
-        console.warn('Gagal memparsing previousQuestions', e);
-      }
+      const numBatches = Number(formData.get('numBatches')) || 1;
 
-      if (!file) {
-        return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
-      }
-
+      if (!file) return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
       if (file.size > MAX_FILE_BYTES) {
-        return NextResponse.json(
-          { error: `Ukuran file terlalu besar. Maksimal 5MB, ukuran file kamu: ${(file.size / 1024 / 1024).toFixed(1)}MB` },
-          { status: 400 }
-        );
+        return NextResponse.json({ error: `Ukuran file maksimal 5MB.` }, { status: 400 });
       }
 
       const buffer = Buffer.from(await file.arrayBuffer());
       let docText: string;
-
-      try {
-        docText = await parseDocument(buffer, file.name);
-      } catch (parseErr: any) {
-        return NextResponse.json({ error: parseErr.message }, { status: 400 });
-      }
+      try { docText = await parseDocument(buffer, file.name); }
+      catch (e: any) { return NextResponse.json({ error: e.message }, { status: 400 }); }
 
       if (!docText || docText.trim().length < 50) {
-        return NextResponse.json(
-          { error: 'Dokumen tidak bisa dibaca atau isinya terlalu singkat. Coba file lain.' },
-          { status: 400 }
-        );
+        return NextResponse.json({ error: 'Dokumen terlalu singkat.' }, { status: 400 });
       }
 
-      const prompt = buildPromptFromDocument(docText, file.name, questionCount, difficulty, previousQuestions);
-      const result = await generateQuizWithRetry(model, prompt, 0.6);
-
-      if (result.data) {
-        const quizData = sanitizeQuizData(result.data);
-        console.log(`[LOG] Quiz generated | user=${userId} | model=${model} | mode=document | questions=${quizData.questions?.length} | duration=${Date.now() - requestStart}ms`);
-        return NextResponse.json({ success: true, data: quizData });
-      } else {
-        console.error(`[ERROR] JSON parse failed after retries | user=${userId} | mode=document`);
-        return NextResponse.json(
-          { error: result.error || 'AI menghasilkan format yang tidak valid. Coba ulangi lagi.' },
-          { status: 500 }
-        );
-      }
+      const chunks = splitTextIntoChunks(docText, numBatches);
+      return NextResponse.json({ success: true, title: file.name, chunks });
     }
 
-    // ── Mode: Prompt / Topik ──────────────────────────────────────────────
+    // ── Generate Questions or Concept Map from JSON payload ──
     const body = await req.json();
-    const { type, topic, questionCount, difficulty, model: rawModel, previousQuestions = [] } = body;
+    const { action, topic, subTopic, chunk, questionCount, difficulty, model: rawModel, numBatches } = body;
     const model = sanitizeModel(rawModel);
 
-    if (type === 'prompt') {
-      if (!topic) {
-        return NextResponse.json({ error: 'Topik wajib diisi' }, { status: 400 });
-      }
-
-      const prompt = buildPromptFromTopic(topic, questionCount || 10, difficulty || 'sedang', previousQuestions);
+    // ── Concept Mapping (Map Phase for Prompt Mode) ──
+    if (action === 'concept_map') {
+      const prompt = buildConceptMapPrompt(topic, numBatches || 1);
       const result = await generateQuizWithRetry(model, prompt, 0.7);
-
-      if (result.data) {
-        const quizData = sanitizeQuizData(result.data);
-        console.log(`[LOG] Quiz generated | user=${userId} | model=${model} | mode=prompt | topic="${topic.slice(0, 50)}" | questions=${quizData.questions?.length} | duration=${Date.now() - requestStart}ms`);
-        return NextResponse.json({ success: true, data: quizData });
+      if (result.data && Array.isArray(result.data)) {
+        return NextResponse.json({ success: true, title: topic, subTopics: result.data });
       } else {
-        console.error(`[ERROR] JSON parse failed after retries | user=${userId} | mode=prompt`);
-        return NextResponse.json(
-          { error: result.error || 'AI menghasilkan format yang tidak valid. Coba ulangi lagi.' },
-          { status: 500 }
-        );
+        return NextResponse.json({ error: 'Gagal memecah topik.' }, { status: 500 });
       }
     }
 
-    return NextResponse.json({ error: 'Tipe request tidak didukung' }, { status: 400 });
+    // ── Generate Batch (Reduce Phase) ──
+    if (action === 'generate_batch') {
+      let prompt = '';
+      if (chunk) {
+        prompt = buildPromptFromChunk(chunk, questionCount, difficulty);
+      } else if (subTopic) {
+        prompt = buildPromptFromSubTopic(topic, subTopic, questionCount, difficulty);
+      } else {
+        return NextResponse.json({ error: 'Butuh chunk teks atau subTopic.' }, { status: 400 });
+      }
+
+      const result = await generateQuizWithRetry(model, prompt, 0.6);
+      if (result.data) {
+        const quizData = sanitizeQuizData(result.data);
+        return NextResponse.json({ success: true, data: quizData });
+      } else {
+        return NextResponse.json({ error: 'Format AI tidak valid.' }, { status: 500 });
+      }
+    }
+
+    return NextResponse.json({ error: 'Action tidak valid' }, { status: 400 });
 
   } catch (error: unknown) {
     // ── Security: Sanitize error — jangan kirim detail internal ke client ──

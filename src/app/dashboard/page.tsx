@@ -285,96 +285,114 @@ export default function DashboardPage() {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      // ── Batching Logic ──────────────────────────────────────────────────
-      // Pecah request menjadi batch max 10 soal per request
+      // ── Batching & Map-Reduce Logic ──────────────────────────────────────────────────
       const BATCH_SIZE = 10;
       const totalBatches = Math.ceil(questionCount / BATCH_SIZE);
       const allQuestions: any[] = [];
-      let quizTitle = '';
-
+      let quizTitle = topic || (file ? file.name : '');
+      
       setBatchProgress({ current: 0, total: totalBatches, questionsReady: 0 });
 
-      for (let batchIdx = 0; batchIdx < totalBatches; batchIdx++) {
-        // Check if user cancelled
-        if (controller.signal.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
-        }
+      let targets: { chunk?: string; subTopic?: string }[] = [];
 
+      // Phase 1: Map (Extract Chunks or Concept Map)
+      showInfo('Fase 1: Menganalisis dan memetakan struktur materi...');
+      
+      if (file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('numBatches', String(totalBatches));
+
+        const res = await fetch('/api/generate-quiz', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${idToken}` },
+          body: formData,
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal mengekstrak dokumen');
+        targets = data.chunks.map((c: string) => ({ chunk: c }));
+        if (data.title) quizTitle = data.title;
+      } else {
+        const res = await fetch('/api/generate-quiz', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ 
+            action: 'concept_map', 
+            topic, 
+            numBatches: totalBatches 
+          }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal memetakan konsep topik');
+        targets = data.subTopics.map((st: string) => ({ subTopic: st }));
+      }
+
+      if (!targets || targets.length === 0) {
+        throw new Error('Gagal memetakan batching materi.');
+      }
+
+      // Phase 2: Reduce (Targeted Generation per Batch)
+      for (let batchIdx = 0; batchIdx < targets.length; batchIdx++) {
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        
         const remaining = questionCount - allQuestions.length;
-        const batchCount = Math.min(BATCH_SIZE, remaining);
+        if (remaining <= 0) break;
+        
+        const batchCount = Math.min(Math.ceil(questionCount / targets.length), remaining);
 
-        setBatchProgress({ current: batchIdx, total: totalBatches, questionsReady: allQuestions.length });
+        setBatchProgress({ current: batchIdx, total: targets.length, questionsReady: allQuestions.length });
 
-        // Delay antar-batch (kecuali batch pertama) untuk menghindari RPM limit
         if (batchIdx > 0) {
-          const delayMs = 4000; // 4 detik antar-batch
+          // Delay antar-batch diperpanjang menjadi 8 detik untuk menghindari limit Free Tier 15 RPM
+          const delayMs = 8000;
           console.log(`[BATCH] Menunggu ${delayMs / 1000}s sebelum batch ${batchIdx + 1}...`);
           await new Promise(resolve => setTimeout(resolve, delayMs));
         }
 
-        if (totalBatches > 1) {
-          showInfo(`⏳ Batch ${batchIdx + 1}/${totalBatches}: Generating ${batchCount} soal...`);
-        }
+        const targetName = targets[batchIdx].subTopic ? `topik "${targets[batchIdx].subTopic}"` : `bagian ${batchIdx + 1}`;
+        showInfo(`⏳ Batch ${batchIdx + 1}/${targets.length}: Memproses ${batchCount} soal untuk ${targetName}...`);
 
-        let res: Response;
-
-        if (file) {
-          // ── Mode Dokumen ─────────────────────────────────────────────────
-          if (batchIdx === 0) showInfo('Membaca dokumen dan mengirim ke AI...');
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('questionCount', String(batchCount));
-          formData.append('difficulty', difficulty);
-          formData.append('model', selectedModel);
-          if (allQuestions.length > 0) {
-            formData.append('previousQuestions', JSON.stringify(allQuestions.map(q => q.question)));
-          }
-
-          res = await fetch('/api/generate-quiz', {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${idToken}` },
-            body: formData,
-            signal: controller.signal,
-          });
-        } else {
-          // ── Mode Prompt / Topik ──────────────────────────────────────────
-          res = await fetch('/api/generate-quiz', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${idToken}`,
-            },
-            body: JSON.stringify({ 
-              type: 'prompt', 
-              topic, 
-              questionCount: batchCount, 
-              difficulty, 
-              model: selectedModel,
-              previousQuestions: allQuestions.map(q => q.question)
-            }),
-            signal: controller.signal,
-          });
-        }
+        const res = await fetch('/api/generate-quiz', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ 
+            action: 'generate_batch', 
+            topic: quizTitle,
+            subTopic: targets[batchIdx].subTopic,
+            chunk: targets[batchIdx].chunk,
+            questionCount: batchCount, 
+            difficulty, 
+            model: selectedModel
+          }),
+          signal: controller.signal,
+        });
 
         const data = await res.json();
 
         if (!res.ok) {
-          // Jika batch gagal tapi sudah ada soal sebelumnya, lanjut dengan yang ada
           if (allQuestions.length > 0) {
-            console.warn(`[BATCH] Batch ${batchIdx + 1} gagal tapi sudah ada ${allQuestions.length} soal. Lanjut dengan yang sudah ada.`);
-            showInfo(`⚠️ Batch ${batchIdx + 1} gagal. Melanjutkan dengan ${allQuestions.length} soal yang sudah berhasil.`);
+            console.warn(`[BATCH] Batch ${batchIdx + 1} gagal. Lanjut dengan yang ada.`);
+            showInfo(`⚠️ Batch ${batchIdx + 1} gagal. Melanjutkan dengan ${allQuestions.length} soal.`);
             break;
           }
           throw new Error(data.error || 'Gagal membuat kuis dari server');
         }
 
-        const batchResult = data.data;
-        if (batchResult?.questions) {
-          allQuestions.push(...batchResult.questions);
+        if (data.data?.questions) {
+          allQuestions.push(...data.data.questions);
         }
-        // Ambil judul dari batch pertama
-        if (batchIdx === 0 && batchResult?.title) {
-          quizTitle = batchResult.title;
+
+        // Ambil judul pintar yang di-generate AI dari batch pertama
+        if (batchIdx === 0 && data.data?.title) {
+          quizTitle = data.data.title;
         }
       }
 
