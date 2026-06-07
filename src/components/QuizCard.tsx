@@ -1,10 +1,11 @@
 'use client';
 
-import { Play, FileText, ScanSearch, MessageSquare, Download, Loader2, Share2 } from 'lucide-react';
+import { Play, FileText, ScanSearch, MessageSquare, Download, Loader2, Share2, Gem } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useAuth } from '@/lib/auth-context';
 import { generateQuizPDF } from '@/lib/pdf-generator';
 import { useToast } from '@/lib/toast-context';
 
@@ -22,6 +23,7 @@ interface QuizCardProps {
 export default function QuizCard({ id, topic, questionCount, difficulty, method = 'prompt', highestScore, playCount }: QuizCardProps) {
   const [isDownloading, setIsDownloading] = useState(false);
   const { error: showError, success: showSuccess, info: showInfo } = useToast();
+  const { user, userCoins, showTopUpModal } = useAuth();
   const [savedIndex, setSavedIndex] = useState(0);
   const [isMounted, setIsMounted] = useState(false);
 
@@ -34,18 +36,72 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
   }, [id]);
 
   const handleDownload = async () => {
+    if (!user) {
+      showError('Harap login untuk mengunduh PDF.');
+      return;
+    }
+
+    const COST = questionCount > 20 ? 2 : 0;
+    
+    if (COST > 0 && userCoins) {
+      const totalCoins = userCoins.daily + userCoins.premium;
+      if (totalCoins < COST) {
+        showTopUpModal(COST);
+        return;
+      }
+    }
+
     try {
       setIsDownloading(true);
+
+      if (COST > 0) {
+        const userRef = doc(db, 'users', user.uid);
+        await runTransaction(db, async (transaction) => {
+          const userDoc = await transaction.get(userRef);
+          if (!userDoc.exists()) throw new Error("User not found");
+          
+          const data = userDoc.data();
+          let dailyCoins = data.dailyCoins || 0;
+          let premiumCoins = data.premiumCoins || 0;
+          const today = new Date().toISOString().split('T')[0];
+          
+          if (data.lastResetDate !== today) {
+            dailyCoins = 5;
+            transaction.update(userRef, { dailyCoins: 5, lastResetDate: today });
+          }
+          
+          const totalCoins = dailyCoins + premiumCoins;
+          if (totalCoins < COST) {
+            throw new Error("Koin tidak mencukupi");
+          }
+          
+          let remaining = COST;
+          const dailyDeduct = Math.min(dailyCoins, remaining);
+          remaining -= dailyDeduct;
+          const premiumDeduct = remaining;
+          
+          transaction.update(userRef, {
+            dailyCoins: dailyCoins - dailyDeduct,
+            premiumCoins: premiumCoins - premiumDeduct,
+          });
+        });
+      }
+
       const docRef = doc(db, 'quizzes', id);
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         generateQuizPDF(docSnap.data() as any);
+        showSuccess(COST > 0 ? `PDF berhasil diunduh! (-${COST} Koin)` : 'PDF berhasil diunduh! (Gratis)');
       } else {
-        alert('Data kuis tidak ditemukan.');
+        showError('Data kuis tidak ditemukan.');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error downloading PDF:', error);
-      alert('Gagal mengunduh PDF.');
+      if (error.message === "Koin tidak mencukupi") {
+        showTopUpModal(COST);
+      } else {
+        showError('Gagal mengunduh PDF.');
+      }
     } finally {
       setIsDownloading(false);
     }
@@ -143,9 +199,12 @@ export default function QuizCard({ id, topic, questionCount, difficulty, method 
           <button
             onClick={handleDownload}
             disabled={isDownloading}
-            className="flex-1 bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-2 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
+            className="flex-1 relative bg-white hover:bg-gray-100 disabled:opacity-50 border-2 border-black rounded-xl p-2 shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center text-black"
             title="Unduh Kuis PDF"
           >
+            <span className={`absolute -top-1 -right-1 flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[8px] sm:text-[9px] font-black border border-black shadow-[1px_1px_0px_#000] z-10 ${questionCount > 20 ? 'bg-amber-400 text-black' : 'bg-neo-green text-black'}`}>
+              {questionCount > 20 ? <><Gem size={8} /> 2</> : 'FREE'}
+            </span>
             {isDownloading ? <Loader2 size={20} className="animate-spin" /> : <Download size={20} />}
           </button>
 

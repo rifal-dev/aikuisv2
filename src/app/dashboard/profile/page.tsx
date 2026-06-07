@@ -3,6 +3,7 @@
 import { useAuth } from '@/lib/auth-context';
 import { Mail, User, Loader2, Award, Zap, Target, Trash2, ShieldAlert, LogOut } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { collection, query, where, getDocs, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { deleteUser } from 'firebase/auth';
@@ -229,13 +230,14 @@ export default function ProfilePage() {
       </div>
 
       {/* Delete Account Confirmation Modal */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 pointer-events-none">
+      {showDeleteConfirm && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}>
           <div 
-            className="absolute inset-0 bg-black/50 pointer-events-auto"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
             onClick={() => !deleting && setShowDeleteConfirm(false)}
           />
-          <div className="bg-white neo-border neo-shadow rounded-3xl max-w-md w-full p-6 sm:p-8 relative pointer-events-auto">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 relative" style={{ border: '3px solid #1c1c1c', boxShadow: '4px 4px 0px 0px rgba(28,28,28,1)', zIndex: 1 }}>
             <div className="text-center mb-6">
               <div className="bg-red-100 p-4 rounded-full border-4 border-red-500 inline-block mb-4">
                 <ShieldAlert size={40} className="text-red-500" />
@@ -273,7 +275,8 @@ export default function ProfilePage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, runTransaction } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
-import { Bookmark, Play, CheckCircle2, Loader2, Download, Share2 } from 'lucide-react';
+import { Bookmark, Play, CheckCircle2, Loader2, Download, Share2, Gem } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { generateQuizPDF } from '@/lib/pdf-generator';
 
@@ -14,10 +14,11 @@ export default function QuizSuccessPage() {
   const params = useParams();
   const id = params.id as string;
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, userCoins, showTopUpModal } = useAuth();
   const { error: showError, success: showSuccess, info: showInfo } = useToast();
   
   const [topic, setTopic] = useState('');
+  const [questionCount, setQuestionCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -38,6 +39,7 @@ export default function QuizSuccessPage() {
             return;
           }
           setTopic(data.topic || 'Kuis Baru');
+          setQuestionCount(data.questions?.length || 0);
         } else {
           showError('Kuis tidak ditemukan!');
           router.push('/dashboard');
@@ -72,20 +74,71 @@ export default function QuizSuccessPage() {
   };
 
   const handleDownload = async () => {
-    if (!id) return;
+    if (!id || !user) return;
+    
+    const COST = questionCount > 20 ? 2 : 0;
+    
+    if (COST > 0 && userCoins) {
+      const totalCoins = userCoins.daily + userCoins.premium;
+      if (totalCoins < COST) {
+        showTopUpModal(COST);
+        return;
+      }
+    }
+
     try {
       setIsDownloading(true);
+      
       const docRef = doc(db, 'quizzes', id);
       const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        generateQuizPDF(docSnap.data() as any);
-        showSuccess('PDF berhasil diunduh!');
-      } else {
+      if (!docSnap.exists()) {
         showError('Data kuis tidak ditemukan.');
+        setIsDownloading(false);
+        return;
       }
-    } catch (error) {
+      
+      if (COST > 0) {
+        const userRef = doc(db, 'users', user.uid);
+        await runTransaction(db, async (transaction) => {
+          const userDoc = await transaction.get(userRef);
+          if (!userDoc.exists()) throw new Error("User not found");
+          
+          const data = userDoc.data();
+          let dailyCoins = data.dailyCoins || 0;
+          let premiumCoins = data.premiumCoins || 0;
+          const today = new Date().toISOString().split('T')[0];
+          
+          if (data.lastResetDate !== today) {
+            dailyCoins = 5;
+            transaction.update(userRef, { dailyCoins: 5, lastResetDate: today });
+          }
+          
+          const totalCoins = dailyCoins + premiumCoins;
+          if (totalCoins < COST) {
+            throw new Error("Koin tidak mencukupi");
+          }
+          
+          let remaining = COST;
+          const dailyDeduct = Math.min(dailyCoins, remaining);
+          remaining -= dailyDeduct;
+          const premiumDeduct = remaining;
+          
+          transaction.update(userRef, {
+            dailyCoins: dailyCoins - dailyDeduct,
+            premiumCoins: premiumCoins - premiumDeduct,
+          });
+        });
+      }
+
+      generateQuizPDF(docSnap.data() as any);
+      showSuccess(COST > 0 ? `PDF berhasil diunduh! (-${COST} Koin)` : 'PDF berhasil diunduh! (Gratis)');
+    } catch (error: any) {
       console.error('Error downloading PDF:', error);
-      showError('Gagal mengunduh PDF.');
+      if (error.message === "Koin tidak mencukupi") {
+        showTopUpModal(COST);
+      } else {
+        showError('Gagal mengunduh PDF.');
+      }
     } finally {
       setIsDownloading(false);
     }
@@ -195,8 +248,11 @@ export default function QuizSuccessPage() {
               <button 
                 onClick={handleDownload}
                 disabled={isDownloading}
-                className="flex-1 bg-neo-blue hover:bg-blue-400 text-white border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed uppercase"
+                className="flex-1 relative overflow-hidden bg-neo-blue hover:bg-blue-400 text-white border-4 border-black rounded-2xl py-4 px-6 font-black text-xl flex items-center justify-center gap-3 shadow-[4px_4px_0px_#000] hover:shadow-[6px_6px_0px_#000] active:translate-y-1 active:shadow-none transition-all disabled:opacity-70 disabled:cursor-not-allowed uppercase"
               >
+                <span className={`absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black border-2 border-black shadow-[2px_2px_0px_#000] z-10 ${questionCount > 20 ? 'bg-amber-400 text-black' : 'bg-neo-green text-black'}`}>
+                  {questionCount > 20 ? <><Gem size={10} /> 2</> : 'FREE'}
+                </span>
                 {isDownloading ? (
                   <Loader2 className="animate-spin" size={24} />
                 ) : (

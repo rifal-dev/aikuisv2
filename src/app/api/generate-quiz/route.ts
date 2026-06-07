@@ -3,7 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15MB
 const MAX_TEXT_CHARS = 50000;
 
 // ─── Map-Reduce Prompt Builder & Chunking ──────────────────────────────────────
@@ -196,8 +196,86 @@ async function parseDocument(buffer: Buffer, fileName: string): Promise<string> 
 
 // ─── Security: Auth, Rate Limit, Validation ─────────────────────────────────
 
-import { adminAuth } from '@/lib/firebase-admin';
+import { adminAuth, adminDb } from '@/lib/firebase-admin';
 import { checkRateLimit } from '@/lib/rate-limiter';
+import { FieldValue } from 'firebase-admin/firestore';
+
+// ─── Coin System ────────────────────────────────────────────────────────────────
+
+function calculateRequiredCoins(questionCount: number, difficulty: string, fileSizeMB?: number): number {
+  let cost = 0;
+  if (questionCount > 40) cost += 10;
+  else if (questionCount > 30) cost += 8;
+  else if (questionCount > 20) cost += 5;
+  else if (questionCount > 15) cost += 2;
+  if (difficulty === 'sulit') cost += 2;
+  
+  if (fileSizeMB !== undefined && fileSizeMB > 0) {
+    if (fileSizeMB <= 5) cost += 1;
+    else cost += 5;
+  }
+  
+  return cost;
+}
+
+async function checkAndDeductCoins(
+  userId: string,
+  requiredCoins: number
+): Promise<{ success: boolean; error?: string; remainingTotal?: number }> {
+  if (requiredCoins <= 0) return { success: true, remainingTotal: -1 };
+
+  const userRef = adminDb.collection('users').doc(userId);
+
+  try {
+    const result = await adminDb.runTransaction(async (transaction) => {
+      const userDoc = await transaction.get(userRef);
+      if (!userDoc.exists) {
+        return { success: false, error: 'Data pengguna tidak ditemukan.' };
+      }
+
+      const data = userDoc.data()!;
+      let dailyCoins = data.dailyCoins || 0;
+      let premiumCoins = data.premiumCoins || 0;
+
+      // Reset harian jika tanggal berubah
+      const today = new Date().toISOString().split('T')[0];
+      if (data.lastResetDate !== today) {
+        dailyCoins = 5;
+        transaction.update(userRef, { dailyCoins: 5, lastResetDate: today });
+      }
+
+      const totalCoins = dailyCoins + premiumCoins;
+      if (totalCoins < requiredCoins) {
+        return {
+          success: false,
+          error: `Koin tidak cukup! Butuh ${requiredCoins} koin, kamu punya ${totalCoins}. 💎`,
+          remainingTotal: totalCoins,
+        };
+      }
+
+      // Potong dari dailyCoins dulu, sisanya dari premiumCoins
+      let remaining = requiredCoins;
+      const dailyDeduct = Math.min(dailyCoins, remaining);
+      remaining -= dailyDeduct;
+      const premiumDeduct = remaining;
+
+      transaction.update(userRef, {
+        dailyCoins: dailyCoins - dailyDeduct,
+        premiumCoins: premiumCoins - premiumDeduct,
+      });
+
+      return {
+        success: true,
+        remainingTotal: totalCoins - requiredCoins,
+      };
+    });
+
+    return result;
+  } catch (err: any) {
+    console.error('[COIN] Transaction error:', err);
+    return { success: false, error: 'Gagal memproses koin. Coba lagi.' };
+  }
+}
 
 const ALLOWED_MODELS = [
   'gemini-2.5-flash',
@@ -400,7 +478,7 @@ export async function POST(req: NextRequest) {
 
       if (!file) return NextResponse.json({ error: 'File tidak ditemukan' }, { status: 400 });
       if (file.size > MAX_FILE_BYTES) {
-        return NextResponse.json({ error: `Ukuran file maksimal 5MB.` }, { status: 400 });
+        return NextResponse.json({ error: `Ukuran file maksimal 15MB.` }, { status: 400 });
       }
 
       const buffer = Buffer.from(await file.arrayBuffer());
@@ -434,6 +512,25 @@ export async function POST(req: NextRequest) {
 
     // ── Generate Batch (Reduce Phase) ──
     if (action === 'generate_batch') {
+      // Koin hanya dipotong pada batch pertama (batchIndex === 0)
+      const batchIndex = body.batchIndex ?? 0;
+      const totalQuestionCount = body.totalQuestionCount ?? questionCount;
+      
+      if (batchIndex === 0) {
+        const fileSizeMB = body.fileSizeMB;
+        const requiredCoins = calculateRequiredCoins(totalQuestionCount, difficulty, fileSizeMB);
+        if (requiredCoins > 0) {
+          const coinResult = await checkAndDeductCoins(userId, requiredCoins);
+          if (!coinResult.success) {
+            return NextResponse.json(
+              { error: coinResult.error, coinError: true, remainingCoins: coinResult.remainingTotal },
+              { status: 402 }
+            );
+          }
+          console.log(`[COIN] Deducted ${requiredCoins} coins from user ${userId}. Remaining: ${coinResult.remainingTotal}`);
+        }
+      }
+
       let prompt = '';
       if (chunk) {
         prompt = buildPromptFromChunk(chunk, questionCount, difficulty);

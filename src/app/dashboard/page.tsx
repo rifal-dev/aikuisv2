@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Paperclip, Sparkles, Send, Loader2, X, Bot, Plus, SlidersHorizontal, BrainCircuit, FileSearch, Zap, Star, BookOpen, Target, Hash, ChevronDown } from 'lucide-react';
+import { Paperclip, Sparkles, Send, Loader2, X, Bot, Plus, SlidersHorizontal, BrainCircuit, FileSearch, Zap, Star, BookOpen, Target, Hash, ChevronDown, Gem } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -10,7 +10,7 @@ import { useToast } from '@/lib/toast-context';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import QuizCard from '@/components/QuizCard';
-import QuizSettings from '@/components/QuizSettings';
+import QuizSettings, { calculateCoinCost } from '@/components/QuizSettings';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const AI_MODELS = [
@@ -48,6 +48,7 @@ export default function DashboardPage() {
   // UI State
   const [showSettings, setShowSettings] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [recentQuizzes, setRecentQuizzes] = useState<any[]>([]);
@@ -65,7 +66,7 @@ export default function DashboardPage() {
   const [startTime, setStartTime] = useState<string>('');
 
   const abortControllerRef = useRef<AbortController | null>(null);
-  const { user } = useAuth();
+  const { user, userCoins, showTopUpModal } = useAuth();
   const router = useRouter();
   const { error: showError, success: showSuccess, info: showInfo } = useToast();
 
@@ -226,7 +227,7 @@ export default function DashboardPage() {
 
 
   const ALLOWED_TYPES = ['.pdf', '.docx', '.txt'];
-  const MAX_FILE_MB = 5;
+  const MAX_FILE_MB = 15;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -274,6 +275,16 @@ export default function DashboardPage() {
     if (!user) {
       showError('Kamu harus login dulu!');
       return;
+    }
+
+    // Cek koin di frontend (soft check - backend tetap validasi ulang)
+    const estimatedCost = calculateCoinCost(questionCount, difficulty, file ? file.size / (1024 * 1024) : 0);
+    if (estimatedCost > 0 && userCoins) {
+      const totalCoins = userCoins.daily + userCoins.premium;
+      if (totalCoins < estimatedCost) {
+        showTopUpModal(estimatedCost);
+        return;
+      }
     }
 
     try {
@@ -368,7 +379,9 @@ export default function DashboardPage() {
             topic: quizTitle,
             subTopic: targets[batchIdx].subTopic,
             chunk: targets[batchIdx].chunk,
-            questionCount: batchCount, 
+            questionCount: batchCount,
+            totalQuestionCount: questionCount,
+            batchIndex: batchIdx,
             difficulty, 
             model: selectedModel
           }),
@@ -378,6 +391,12 @@ export default function DashboardPage() {
         const data = await res.json();
 
         if (!res.ok) {
+          // Handle 402 Coin Error khusus
+          if (res.status === 402 && data.coinError) {
+            showTopUpModal(data.requiredCoins || estimatedCost);
+            setLoading(false);
+            return;
+          }
           if (allQuestions.length > 0) {
             console.warn(`[BATCH] Batch ${batchIdx + 1} gagal. Lanjut dengan yang ada.`);
             showInfo(`⚠️ Batch ${batchIdx + 1} gagal. Melanjutkan dengan ${allQuestions.length} soal.`);
@@ -804,20 +823,57 @@ export default function DashboardPage() {
               {/* Kiri: File, Settings, & Info */}
               <div className="flex items-center gap-1 min-w-0 flex-shrink">
                 {/* Add File Button */}
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleFileChange} 
-                  className="hidden" 
-                  accept=".pdf,.docx,.txt"
-                />
-                <button 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-2 sm:p-2.5 rounded-full bg-transparent hover:bg-gray-100 transition-colors flex-shrink-0 text-gray-700 hover:text-black"
-                  title="Upload Materi"
-                >
-                  <Plus size={20} className="sm:w-6 sm:h-6" />
-                </button>
+                <div className="relative">
+                  <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    onChange={handleFileChange} 
+                    className="hidden" 
+                    accept=".pdf,.docx,.txt"
+                  />
+                  <button 
+                    onClick={() => setShowUploadModal((prev) => !prev)}
+                    className={`p-2 sm:p-2.5 rounded-full transition-colors flex-shrink-0 ${showUploadModal ? 'bg-gray-200 text-black' : 'bg-transparent text-gray-700 hover:bg-gray-100 hover:text-black'}`}
+                    title="Upload Materi"
+                  >
+                    <Plus size={20} className="sm:w-6 sm:h-6" />
+                  </button>
+                  
+                  {/* Upload Popover Menu */}
+                  {showUploadModal && !loading && (
+                    <div className="absolute left-0 bottom-full mb-2 bg-white border-4 border-black rounded-2xl shadow-[4px_4px_0px_#000] p-3 z-40 w-[240px] animate-in fade-in slide-in-from-bottom-2 duration-150">
+                      <div className="flex justify-between items-center mb-2 pb-2 border-b-2 border-gray-100">
+                        <span className="font-black text-sm uppercase tracking-tight flex items-center gap-1.5">
+                          <Paperclip size={16} className="text-gray-500" />
+                          Upload Materi
+                        </span>
+                        <button onClick={() => setShowUploadModal(false)} className="text-gray-400 hover:text-black transition-colors">
+                          <X size={16} />
+                        </button>
+                      </div>
+                      
+                      <div className="bg-amber-50 border-2 border-amber-500 rounded-xl p-2 mb-3 shadow-[2px_2px_0px_#B45309]">
+                        <p className="font-black text-amber-700 text-xs flex items-center justify-center gap-1 text-center leading-tight">
+                          <Gem size={12} className="text-amber-500 fill-amber-500 flex-shrink-0" />
+                          Biaya Upload
+                        </p>
+                        <p className="text-[10px] text-amber-600 font-bold text-center mt-1">
+                          1 Koin (≤ 5MB) • 5 Koin (&gt; 5MB)
+                        </p>
+                      </div>
+                      
+                      <button 
+                        onClick={() => {
+                          setShowUploadModal(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="w-full bg-neo-purple hover:bg-purple-500 text-white font-black py-2.5 rounded-xl text-xs transition-colors border-2 border-black shadow-[2px_2px_0px_#000] active:translate-y-[2px] active:shadow-none uppercase tracking-wide"
+                      >
+                        Pilih File Dokumen
+                      </button>
+                    </div>
+                  )}
+                </div>
                 
                 {/* Settings Button & Info */}
                 <button 
@@ -1013,6 +1069,8 @@ export default function DashboardPage() {
               </motion.div>
             </div>
           )}
+
+
         </AnimatePresence>,
         document.body
       )}
