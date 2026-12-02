@@ -1,163 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import {
+  QUIZ_GENERATOR_SYSTEM_INSTRUCTION,
+  detectKisiKisi,
+  splitDocumentIntoChunks,
+  buildPromptFromChunk,
+  buildPromptFromSubTopic,
+  buildConceptMapPrompt,
+  auditQuestionsAgainstKisiKisi,
+  buildRevisionPrompt,
+  sanitizeQuizPayload,
+  type QuizQuestion,
+  type RawQuizPayload,
+} from '@/lib/quiz-prompt-engine';
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || '' });
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15MB
 const MAX_TEXT_CHARS = 50000;
-
-// ─── Map-Reduce Prompt Builder & Chunking ──────────────────────────────────────
-
-function buildPromptFromSubTopic(topic: string, subTopic: string, questionCount: number, difficulty: string): string {
-  return `
-Kamu adalah seorang guru dan pembuat soal kuis akademik yang sangat profesional.
-Tugasmu adalah membuat soal pilihan ganda yang akurat dan berbobot.
-
-Tema Utama: "${topic}"
-Fokus Sub-topik (EKSKLUSIF): "${subTopic}"
-Jumlah Soal: ${questionCount}
-Tingkat Kesulitan: ${difficulty}
-
-INSTRUKSI KHUSUS BATCH INI:
-- Kamu HARUS HANYA membuat soal yang berkaitan dengan sub-topik "${subTopic}". 
-- JANGAN menyentuh area materi lain di luar sub-topik tersebut untuk mencegah duplikasi dengan soal di batch lain.
-- Pastikan tingkat kognitif soal disesuaikan dengan tingkat kesulitan "${difficulty}".
-- Jika sub-topik kurang spesifik, buat sedetail mungkin sesuai pemahaman ahli.
-
-ATURAN MUTLAK (WAJIB DIPATUHI):
-1. DILARANG KERAS membuat soal yang merujuk pada "teks di atas", "wacana berikut", atau "gambar di bawah" KECUALI teks tersebut ditulis utuh di dalam "question".
-2.Jika soal membutuhkan teks bacaan (misalnya soal Bahasa Indonesia/Inggris yang menguji literasi/analisis), tuliskan paragraf atau kutipan teksnya langsung di awal field "question", baru diikuti pertanyaannya.
-3. Pilihan jawaban harus logis dan pengecoh harus menantang.
-4. Gunakan format Markdown Code Block jika soal mengandung kode.
-5.Buatlah judul kuis yang sangat spesifik dan mencerminkan isi soal namun dengan judul yang singkat, JANGAN hanya menyalin topik secara mentah.
-
-Format output HARUS berupa JSON objek tunggal yang ketat:
-{
-  "title": "Judul kuis yang akurat dan spesifik (Maksimal 4 kata)",
-  "questions": [
-    {
-      "question": "Pertanyaan lengkap. Jika ada kode, tulis seperti ini:\\n\\n\`\`\`javascript\\nconsole.log('hello');\\n\`\`\`\\n\\nApa outputnya?",
-      "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
-      "correctAnswer": "A. Pilihan 1",
-      "explanation": "Penjelasan ringkas (maksimal 2 kalimat)."
-    }
-  ]
-}
-
-- Field "explanation" WAJIB singkat dan padat.
-- HANYA output JSON yang valid.
-  `.trim();
-}
-
-function buildPromptFromChunk(chunkText: string, questionCount: number, difficulty: string): string {
-  // Deteksi otomatis jenis dokumen berdasarkan konten
-  const lowerText = chunkText.toLowerCase();
-  const isKisiKisi =
-    lowerText.includes('kisi-kisi') ||
-    lowerText.includes('kisi kisi') ||
-    lowerText.includes('indikator soal') ||
-    lowerText.includes('kompetensi dasar') ||
-    lowerText.includes(' kd ') ||
-    lowerText.includes('indikator pencapaian') ||
-    lowerText.includes('level kognitif') ||
-    lowerText.includes('bentuk soal');
-
-  const docTypeInstruction = isKisiKisi
-    ? `JENIS DOKUMEN TERDETEKSI: KISI-KISI SOAL
-
-INSTRUKSI KHUSUS KISI-KISI:
-- Buat soal pilihan ganda yang MENGUKUR kompetensi setiap indikator yang ada dalam kisi-kisi.
-- JANGAN membuat soal tentang "apa itu kisi-kisi" atau "sebutkan indikator nomor sekian".
-- Fokus pada UJI PEMAHAMAN SISWA terhadap materi yang menjadi acuan setiap indikator.
-- Jika indikator menyebut topik tertentu (misal: "menganalisis ciri cerpen"), buat soal yang benar-benar menguji kemampuan analisis tersebut, lengkap dengan teks/kutipan yang dibutuhkan di dalam soal.
-- Setiap soal harus mencerminkan salah satu indikator dari kisi-kisi.`
-    : `JENIS DOKUMEN TERDETEKSI: MATERI / MODUL / BAHAN AJAR
-
-INSTRUKSI KHUSUS MATERI:
-- Buat soal berdasarkan konsep, fakta, dan pemahaman dari isi materi yang diberikan.
-- Variasikan tingkat kognitif (C1 ingatan, C2 pemahaman, C3 aplikasi) sesuai tingkat kesulitan "${difficulty}".
-- SEMUA jawaban harus bisa ditemukan atau disimpulkan langsung dari teks dokumen.
-- Jangan membuat soal yang menjebak atau melenceng dari isi dokumen.
-- Jika butuh kutipan teks sebagai konteks soal, masukkan potongan teks tersebut ke dalam field "question".`;
-
-  return `
-Kamu adalah evaluator akademik profesional. Kamu diberikan sebuah potongan spesifik (chunk) dari dokumen pendidikan.
-Fokusmu adalah mengekstrak ilmu dari potongan dokumen ini menjadi soal kuis yang berkualitas.
-
-Jumlah Soal yang Diminta: ${questionCount}
-Tingkat Kesulitan: ${difficulty}
-
----
-${docTypeInstruction}
----
-
-ATURAN UMUM (WAJIB DIPATUHI):
-1. Buat tepat ${questionCount} soal pilihan ganda HANYA dari informasi yang ada dalam teks di bawah ini.
-2. JANGAN membuat soal menggunakan pengetahuan umum di luar teks ini, untuk mencegah duplikasi dengan soal dari bab lainnya.
-3. JANGAN membuat pertanyaan "Berdasarkan dokumen di atas..." tanpa menyertakan konteks kutipannya langsung di field "question".
-4. Pilihan jawaban harus masuk akal dan pengecoh harus menantang.
-5. Gunakan format Markdown Code Block jika soal mengandung kode.
-6. Buatlah judul kuis yang sangat spesifik dan mencerminkan isi soal namun dengan judul yang singkat.
-
-POTONGAN TEKS DOKUMEN:
-"""
-${chunkText.slice(0, 50000)}
-"""
-
-Format output HARUS berupa JSON objek tunggal yang ketat:
-{
-  "title": "Judul kuis yang akurat dan spesifik (Maksimal 4 kata)",
-  "questions": [
-    {
-      "question": "Pertanyaan lengkap. Jika ada kode, tulis seperti ini:\\n\\n\`\`\`javascript\\nconsole.log('hello');\\n\`\`\`\\n\\nApa outputnya?",
-      "options": ["A. Pilihan 1", "B. Pilihan 2", "C. Pilihan 3", "D. Pilihan 4"],
-      "correctAnswer": "A. Pilihan 1",
-      "explanation": "Penjelasan ringkas (maksimal 2 kalimat)."
-    }
-  ]
-}
-  `.trim();
-}
-
-function buildConceptMapPrompt(topic: string, numChunks: number): string {
-  return `
-Kamu adalah seorang perancang kurikulum. Tugasmu adalah memecah topik besar menjadi beberapa sub-topik kecil yang spesifik dan tidak saling tumpang tindih.
-
-Topik Besar: "${topic}"
-Jumlah Sub-topik yang dibutuhkan: ${numChunks}
-
-Pecah topik tersebut menjadi tepat ${numChunks} sub-topik yang benar-benar berbeda satu sama lain agar dapat dijadikan batch pembuatan soal tanpa duplikasi.
-Output HARUS berupa JSON array of strings. 
-Contoh output:
-[
-  "Sub-topik spesifik 1",
-  "Sub-topik spesifik 2",
-  "Sub-topik spesifik 3"
-]
-
-HANYA BERIKAN JSON ARRAY, TANPA TEKS LAIN.
-  `.trim();
-}
-
-function splitTextIntoChunks(text: string, numChunks: number): string[] {
-  const paragraphs = text.split(/\n+/).filter(p => p.trim().length > 20);
-  if (paragraphs.length < numChunks) {
-    const chunkSize = Math.ceil(text.length / numChunks);
-    const chunks = [];
-    for (let i = 0; i < numChunks; i++) {
-      chunks.push(text.slice(i * chunkSize, (i + 1) * chunkSize));
-    }
-    return chunks;
-  }
-
-  const chunks: string[] = [];
-  const parasPerChunk = Math.ceil(paragraphs.length / numChunks);
-  for (let i = 0; i < numChunks; i++) {
-    const chunk = paragraphs.slice(i * parasPerChunk, (i + 1) * parasPerChunk).join('\\n\\n');
-    if (chunk) chunks.push(chunk);
-  }
-  return chunks.length > 0 ? chunks : [text];
-}
 
 // ─── Document Parser ──────────────────────────────────────────────────────────
 
@@ -297,20 +157,7 @@ function sanitizeModel(model: string | undefined): string {
 
 // We no longer strip HTML because ReactMarkdown handles escaping safely,
 // and stripping HTML destroys legitimate HTML/React code blocks in questions.
-
-function sanitizeQuizData(data: any): any {
-  if (!data) return data;
-  if (data.title) data.title = data.title.trim();
-  if (data.questions && Array.isArray(data.questions)) {
-    data.questions = data.questions.map((q: any) => ({
-      question: (q.question || '').trim(),
-      options: (q.options || []).map((o: string) => o.trim()),
-      correctAnswer: (q.correctAnswer || '').trim(),
-      explanation: (q.explanation || '').trim(),
-    }));
-  }
-  return data;
-}
+const sanitizeQuizData = sanitizeQuizPayload;
 
 /**
  * Robust JSON extractor: tries multiple strategies to parse AI response into JSON.
@@ -353,7 +200,8 @@ async function generateQuizWithRetry(
   model: string,
   prompt: string,
   temperature: number,
-  maxRetries = 2
+  maxRetries = 2,
+  systemInstruction?: string
 ): Promise<{ data: any; error: string | null }> {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     let isHighDemand = false;
@@ -362,6 +210,7 @@ async function generateQuizWithRetry(
         model: model,
         contents: prompt,
         config: {
+          ...(systemInstruction ? { systemInstruction } : {}),
           temperature: temperature,
           responseMimeType: 'application/json',
         },
@@ -370,12 +219,18 @@ async function generateQuizWithRetry(
       const responseText = response.text || '{}';
       const parsed = extractJsonFromAI(responseText);
 
-      // Support array for concept map, or object for questions
+      // Support array for concept map, object for questions, or object for revisedQuestions
       if (parsed) {
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return { data: parsed, error: null }; // for concept map
+          return { data: parsed, error: null };
         } else if (parsed.questions && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-          return { data: parsed, error: null }; // for questions
+          return { data: parsed, error: null };
+        } else if (
+          parsed.revisedQuestions &&
+          Array.isArray(parsed.revisedQuestions) &&
+          parsed.revisedQuestions.length > 0
+        ) {
+          return { data: parsed, error: null };
         }
       }
 
@@ -490,7 +345,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Dokumen terlalu singkat.' }, { status: 400 });
       }
 
-      const chunks = splitTextIntoChunks(docText, numBatches);
+      const chunks = splitDocumentIntoChunks(docText, numBatches);
       return NextResponse.json({ success: true, title: file.name, chunks });
     }
 
@@ -501,7 +356,27 @@ export async function POST(req: NextRequest) {
 
     // ── Concept Mapping (Map Phase for Prompt Mode) ──
     if (action === 'concept_map') {
-      const prompt = buildConceptMapPrompt(topic, numBatches || 1);
+      const batchCount = numBatches || 1;
+      const kisiDetection = detectKisiKisi(topic || '');
+
+      if (kisiDetection.isKisiKisi) {
+        const chunks = splitDocumentIntoChunks(topic, batchCount);
+        const subTopics = chunks.map((_, idx) =>
+          chunks.length > 1 ? `Kisi-Kisi Bagian ${idx + 1}/${chunks.length}` : 'Pengembangan Kisi-Kisi'
+        );
+        const firstMeaningfulLine =
+          kisiDetection.headerContext.split(/\r?\n/).find((l) => l.trim().length > 3) ||
+          'Kuis Berbasis Kisi-Kisi';
+        return NextResponse.json({
+          success: true,
+          title: firstMeaningfulLine.slice(0, 60),
+          subTopics,
+          chunks,
+          isKisiKisi: true,
+        });
+      }
+
+      const prompt = buildConceptMapPrompt(topic, batchCount);
       const result = await generateQuizWithRetry(model, prompt, 0.7);
       if (result.data && Array.isArray(result.data)) {
         return NextResponse.json({ success: true, title: topic, subTopics: result.data });
@@ -540,8 +415,78 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Butuh chunk teks atau subTopic.' }, { status: 400 });
       }
 
-      const result = await generateQuizWithRetry(model, prompt, 0.6);
+      const result = await generateQuizWithRetry(
+        model,
+        prompt,
+        0.55,
+        2,
+        QUIZ_GENERATOR_SYSTEM_INSTRUCTION
+      );
       if (result.data) {
+        // Run programmatic Anti-Copy Kisi-Kisi validation & auto-revision if needed
+        const kisiSource = chunk || (detectKisiKisi(topic || '').isKisiKisi ? topic : '');
+        const kisiDetection = kisiSource ? detectKisiKisi(kisiSource) : null;
+
+        if (kisiDetection?.isKisiKisi && Array.isArray(result.data.questions)) {
+          const rawQuestions = result.data.questions as Array<Record<string, unknown>>;
+          const rawTargetIndicators = rawQuestions.map((q) =>
+            typeof q?.targetIndicator === 'string' ? q.targetIndicator : ''
+          );
+          const normalizedForAudit = sanitizeQuizData({
+            title: result.data.title,
+            questions: rawQuestions.map((q) => ({ ...q })),
+          } as RawQuizPayload);
+          const auditInput = (normalizedForAudit.questions || []).map(
+            (q: QuizQuestion, idx: number) => ({
+              ...q,
+              targetIndicator: rawTargetIndicators[idx],
+            })
+          );
+
+          const audit = auditQuestionsAgainstKisiKisi(
+            auditInput,
+            kisiSource,
+            kisiDetection.indicators
+          );
+
+          if (!audit.passed && audit.issues.length > 0) {
+            console.warn(
+              `[ANTI_COPY_AUDIT] Flagged ${audit.issues.length}/${result.data.questions.length} question(s) for revision.`
+            );
+            try {
+              const revPrompt = buildRevisionPrompt(
+                kisiSource,
+                audit.issues,
+                difficulty,
+                audit.missingIndicators
+              );
+              const revResult = await generateQuizWithRetry(
+                model,
+                revPrompt,
+                0.5,
+                1,
+                QUIZ_GENERATOR_SYSTEM_INSTRUCTION
+              );
+              if (revResult.data?.revisedQuestions && Array.isArray(revResult.data.revisedQuestions)) {
+                for (const revised of revResult.data.revisedQuestions) {
+                  if (
+                    typeof revised.index === 'number' &&
+                    revised.index >= 0 &&
+                    revised.index < result.data.questions.length &&
+                    revised.question &&
+                    Array.isArray(revised.options) &&
+                    revised.options.length >= 4
+                  ) {
+                    result.data.questions[revised.index] = revised;
+                  }
+                }
+              }
+            } catch (revErr) {
+              console.warn('[ANTI_COPY_AUDIT] Revision pass failed, using initial validated output:', revErr);
+            }
+          }
+        }
+
         const quizData = sanitizeQuizData(result.data);
         return NextResponse.json({ success: true, data: quizData });
       } else {

@@ -340,7 +340,11 @@ export default function DashboardPage() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Gagal memetakan konsep topik');
-        targets = data.subTopics.map((st: string) => ({ subTopic: st }));
+        targets = data.subTopics.map((st: string, idx: number) => ({
+          subTopic: st,
+          chunk: Array.isArray(data.chunks) ? data.chunks[idx] : undefined,
+        }));
+        if (data.title) quizTitle = data.title;
       }
 
       if (!targets || targets.length === 0) {
@@ -376,7 +380,7 @@ export default function DashboardPage() {
           },
           body: JSON.stringify({ 
             action: 'generate_batch', 
-            topic: quizTitle,
+            topic: topic || quizTitle,
             subTopic: targets[batchIdx].subTopic,
             chunk: targets[batchIdx].chunk,
             questionCount: batchCount,
